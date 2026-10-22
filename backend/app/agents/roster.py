@@ -20,6 +20,7 @@ class Advisor:
     lens: str            # how it argues
     feeds: tuple[str, ...] = field(default_factory=tuple)
     desks: tuple[str, ...] = field(default_factory=tuple)
+    person: str = ""     # the (fictional) official in the seat; portrait at frontend/public/portraits/<id>.jpg
 
     def public(self) -> dict:
         return asdict(self)
@@ -41,7 +42,7 @@ ADVISORS: tuple[Advisor, ...] = (
     Advisor("treasury", "Secretary of the Treasury", "Department of the Treasury", "UST", "#0f9d58",
             "Fiscal position, debt markets, sanctions and financial stability.",
             "Watches market reaction, borrowing costs and the dollar.",
-            ("debt", "yields", "labor"), ("economy",)),
+            ("debt", "deficit", "yields", "labor"), ("economy",)),
     Advisor("nec", "Director, National Economic Council", "National Economic Council", "NEC", "#16a34a",
             "Jobs, prices, growth and the household economy.",
             "Asks what it does to a family's grocery bill and paycheck.",
@@ -65,7 +66,7 @@ ADVISORS: tuple[Advisor, ...] = (
     Advisor("hhs", "Secretary of Health and Human Services", "HHS", "HHS", "#db2777",
             "Public health, hospitals, Medicare/Medicaid and emergency medicine.",
             "Measures impact in lives, capacity and access to care.",
-            ("nws", "fires", "fema"), ("white-house",)),
+            ("nws", "fires", "fema"), ("health",)),
     Advisor("ostp", "Director, Science and Technology Policy", "OSTP", "OSTP", "#0891b2",
             "AI, semiconductors, cyber, space and research competitiveness.",
             "Looks for technical feasibility and the long-run edge.",
@@ -73,7 +74,7 @@ ADVISORS: tuple[Advisor, ...] = (
     Advisor("omb", "Director, Office of Management and Budget", "OMB", "OMB", "#475569",
             "What it costs, who pays, and whether Congress will fund it.",
             "Scores options in dollars and appropriations reality.",
-            ("debt", "yields", "congress"), ("congress", "economy")),
+            ("debt", "deficit", "yields", "congress"), ("congress", "economy")),
     Advisor("comms", "Communications Director", "White House Communications", "COM", "#9333ea",
             "Public opinion, the message, and how this lands with Congress and voters.",
             "Tests every option against the headline it will produce tomorrow.",
@@ -181,3 +182,15 @@ _One-line headline for the day._
 
 ### On the desk
 2–3 decisions or meetings the President should take today."""
+
+
+# The officials. Fictional people — every name and portrait is invented for this project.
+PEOPLE = {
+    "nsa": "Claire Donovan", "state": "Evelyn Brooks", "defense": "Robert Kincaid",
+    "treasury": "Harold Weiss", "nec": "Priya Raman", "dhs": "Marisol Vega", "dni": "Adam Kessler",
+    "counsel": "Margaret Hollis", "energy": "Samuel Osei", "hhs": "Dr. Anne Whitfield",
+    "ostp": "Dr. Kenji Mori", "omb": "Laura Bennett", "comms": "Jordan Hayes",
+}
+ADVISORS = tuple(Advisor(**{**a.__dict__, "person": PEOPLE[a.id]}) for a in ADVISORS)
+BY_ID = {a.id: a for a in ADVISORS}
+CHIEF_OF_STAFF = Advisor(**{**CHIEF_OF_STAFF.__dict__, "person": "Daniel Whitaker"})

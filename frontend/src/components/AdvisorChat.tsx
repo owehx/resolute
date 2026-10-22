@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from 'react'
 import Markdown from 'react-markdown'
 import remarkGfm from 'remark-gfm'
 import { stream, type Advisor } from '../lib/api'
-import { Monogram, Pill, cx } from './ui'
+import { Avatar, Pill, cx } from './ui'
 
 type Msg = { role: 'user' | 'advisor'; content: string }
 
@@ -16,7 +16,7 @@ const OPENERS = [
   'Give me your one-page read on the situation.',
 ]
 
-export function AdvisorChat({ advisor, onClose }: { advisor: Advisor; onClose: () => void }) {
+export function AdvisorChat({ advisor, onClose, inline }: { advisor: Advisor; onClose?: () => void; inline?: boolean }) {
   const [msgs, setMsgs] = useState<Msg[]>(threads[advisor.id] ?? [])
   const [draft, setDraft] = useState('')
   const [busy, setBusy] = useState(false)
@@ -32,7 +32,7 @@ export function AdvisorChat({ advisor, onClose }: { advisor: Advisor; onClose: (
   }, [msgs, advisor.id])
 
   useEffect(() => {
-    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose()
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose?.()
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
   }, [onClose])
@@ -59,21 +59,35 @@ export function AdvisorChat({ advisor, onClose }: { advisor: Advisor; onClose: (
     }
   }
 
-  return (
-    <div className="fixed inset-0 z-50 flex justify-end bg-black/10" onClick={onClose}>
-      <aside
-        onClick={(e) => e.stopPropagation()}
-        className="m-2 flex w-full max-w-[460px] flex-col rounded-[22px] bg-panel ring-1 ring-line"
-      >
+  const shell = (body: React.ReactNode) =>
+    inline ? (
+      <section className="flex h-[560px] flex-col rounded-2xl bg-panel ring-1 ring-line">{body}</section>
+    ) : (
+      <div className="fixed inset-0 z-50 flex justify-end bg-black/10" onClick={onClose}>
+        <aside
+          onClick={(e) => e.stopPropagation()}
+          className="m-2 flex w-full max-w-[460px] flex-col rounded-[22px] bg-panel ring-1 ring-line"
+        >
+          {body}
+        </aside>
+      </div>
+    )
+
+  return shell(
+    <>
         <header className="flex items-center gap-3 px-5 pt-5 pb-3">
-          <Monogram text={advisor.short} color={advisor.color} size={40} />
+          <Avatar id={advisor.id} color={advisor.color} size={46} />
           <div className="min-w-0 flex-1">
             <div className="truncate text-[14.5px] font-[540]">{advisor.name}</div>
-            <div className="truncate text-[12.5px] text-ink-3">Private line · {advisor.office}</div>
+            <div className="truncate text-[12.5px] text-ink-3">
+              {advisor.person} · private line
+            </div>
           </div>
-          <button onClick={onClose} aria-label="Close" className="flex h-8 w-8 items-center justify-center rounded-full hover:bg-soft">
-            <X size={16} strokeWidth={1.75} />
-          </button>
+          {onClose && (
+            <button onClick={onClose} aria-label="Close" className="flex h-8 w-8 items-center justify-center rounded-full hover:bg-soft">
+              <X size={16} strokeWidth={1.75} />
+            </button>
+          )}
         </header>
 
         <div className="scroll-thin min-h-0 flex-1 space-y-3 overflow-y-auto px-5 py-3">
@@ -100,7 +114,7 @@ export function AdvisorChat({ advisor, onClose }: { advisor: Advisor; onClose: (
               </div>
             ) : (
               <div key={i} className="flex gap-2.5">
-                <Monogram text={advisor.short} color={advisor.color} size={26} />
+                <Avatar id={advisor.id} color={advisor.color} size={28} />
                 <div className={cx('prose-advisor min-w-0 flex-1 pt-0.5', busy && i === msgs.length - 1 && 'caret')}>
                   {m.content ? <Markdown remarkPlugins={[remarkGfm]}>{m.content}</Markdown> : <Pill>Thinking…</Pill>}
                 </div>
@@ -135,7 +149,6 @@ export function AdvisorChat({ advisor, onClose }: { advisor: Advisor; onClose: (
             </button>
           </div>
         </div>
-      </aside>
-    </div>
+    </>,
   )
 }

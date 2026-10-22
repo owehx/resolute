@@ -3,7 +3,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { feature } from 'topojson-client'
 import type { Topology } from 'topojson-specification'
 import type { NewsItem, Situation } from '../lib/api'
-import { Card, CardHead } from './ui'
+import { Card, CardHead, cx } from './ui'
 
 const W = 960
 const H = 470
@@ -57,7 +57,7 @@ const SCALE = ['#f1f1f3', '#e6e8fb', '#c9cef5', '#9aa3ea', '#5e6ad2']
 
 let worldCache: Topology | null = null
 
-export function WorldWatch({ data }: { data: Situation }) {
+export function WorldWatch({ data, compact }: { data: Situation; compact?: boolean }) {
   const [topo, setTopo] = useState<Topology | null>(worldCache)
   const [hover, setHover] = useState<string | null>(null)
 
@@ -113,9 +113,9 @@ export function WorldWatch({ data }: { data: Situation }) {
     <Card>
       <CardHead
         title="World watch"
-        hint={`Where today's ${headlines.length} headlines point · plus active tropical cyclones`}
+        hint={compact ? `${headlines.length} headlines` : `Where today's ${headlines.length} headlines point · plus active tropical cyclones`}
       />
-      <div className="grid gap-4 px-4 pb-4 lg:grid-cols-[minmax(0,1fr)_260px]">
+      <div className={cx('grid gap-4 px-4 pb-4', !compact && 'lg:grid-cols-[minmax(0,1fr)_260px]')}>
         <svg viewBox={`0 0 ${W} ${H}`} className="h-auto w-full" onMouseLeave={() => setHover(null)}>
           {countries.map((c: any) => (
             <path

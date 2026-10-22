@@ -2,10 +2,9 @@ import { ArrowRight, ArrowUp, Check, ChevronDown, MessagesSquare, Square, Users 
 import { useEffect, useMemo, useRef, useState } from 'react'
 import Markdown from 'react-markdown'
 import remarkGfm from 'remark-gfm'
-import { AdvisorChat } from '../components/AdvisorChat'
-import { Chamber, type Arc, type ChamberSeat, type SeatState } from '../components/Chamber'
-import { Card, Meter, Monogram, Pill, STANCE_COLOR, STANCE_TONE, cx } from '../components/ui'
-import { stream, type Advisor } from '../lib/api'
+import { CabinetRoom as Chamber, type Arc, type ChamberSeat, type SeatState } from '../components/CabinetRoom'
+import { Avatar, Card, Meter, Pill, STANCE_COLOR, STANCE_TONE, cx } from '../components/ui'
+import { go, stream, surname, type Advisor } from '../lib/api'
 
 type Seat = {
   status: 'queued' | 'writing' | 'done' | 'error'
@@ -69,7 +68,6 @@ export function Council({
   const [session, setSession] = useState<Session | null>(null)
   const [draft, setDraft] = useState('')
   const [debate, setDebate] = useState(true)
-  const [chatWith, setChatWith] = useState<Advisor | null>(null)
   const abort = useRef<AbortController | null>(null)
   const running = !!session && !['done', 'error'].includes(session.phase)
 
@@ -166,7 +164,16 @@ export function Council({
       state = s.status === 'queued' ? 'waiting' : s.status === 'writing' ? 'speaking' : s.status === 'error' ? 'error' : 'done'
       if (r?.status === 'writing' && r.text) state = 'speaking'
     }
-    return { id: a.id, short: a.short, name: a.name, color: a.color, state, stance: s?.stance, confidence: s?.confidence }
+    return {
+      id: a.id,
+      short: a.short,
+      name: a.name,
+      color: a.color,
+      state,
+      stance: s?.stance,
+      confidence: s?.confidence,
+      person: `${surname(a.person)} · ${a.short}`,
+    }
   })
   const chief: SeatState = !session
     ? 'idle'
@@ -183,16 +190,16 @@ export function Council({
         .map(([from, r]) => ({ from, to: r.to!, color: roster[from]?.color ?? '#5e6ad2', live: r.status === 'writing' }))
     : []
 
-  const openChat = (id: string) => roster[id] && setChatWith(roster[id])
+  const openChat = (id: string) => roster[id] && go(`office/${id}`)
 
   if (!session) {
     return (
       <div className="scroll-thin h-full overflow-y-auto">
         <div className="mx-auto max-w-[980px]">
           <div className="relative overflow-hidden rounded-[22px] ring-1 ring-line">
-            <Chamber seats={chamberSeats} chief="idle" onSelect={openChat} active={active} className="h-[400px] w-full" />
+            <Chamber seats={chamberSeats} chief="idle" onSelect={openChat} active={active} className="h-[420px] w-full" />
             <div className="pointer-events-none absolute inset-x-0 bottom-0 flex justify-center pb-4">
-              <Pill className="bg-panel">Drag to look around · click anyone to speak with them privately</Pill>
+              <Pill className="bg-panel">Click any official to open their office</Pill>
             </div>
           </div>
           <div className="mx-auto mt-7 max-w-[760px]">
@@ -224,7 +231,6 @@ export function Council({
             </div>
           </div>
         </div>
-        {chatWith && <AdvisorChat advisor={chatWith} onClose={() => setChatWith(null)} />}
       </div>
     )
   }
@@ -237,7 +243,7 @@ export function Council({
       {/* The room */}
       <div className="scroll-thin flex min-h-0 flex-col overflow-y-auto pr-1">
         <div className="relative shrink-0 overflow-hidden rounded-[20px] ring-1 ring-line">
-          <Chamber seats={chamberSeats} chief={chief} arcs={arcs} onSelect={openChat} active={active} className="h-[330px] w-full" />
+          <Chamber seats={chamberSeats} chief={chief} arcs={arcs} onSelect={openChat} active={active} className="h-[340px] w-full" />
           <div className="absolute top-3 left-3 flex gap-1.5">
             <Pill className="bg-panel">{session.engine ? ENGINE[session.engine] ?? session.engine : 'Connecting'}</Pill>
           </div>
@@ -288,10 +294,10 @@ export function Council({
       <Card className="flex min-h-0 flex-col overflow-hidden">
         <div className="flex items-center justify-between gap-3 px-6 pt-5 pb-2">
           <div className="flex items-center gap-2.5">
-            <Monogram text="CoS" color="#1b1b1b" size={30} />
+            <Avatar id="cos" color="#1b1b1b" size={34} />
             <div>
               <div className="text-[13.5px] font-[520]">Chief of Staff</div>
-              <div className="text-[12px] text-ink-3">Decision memo for the President</div>
+              <div className="text-[12px] text-ink-3">Daniel Whitaker · decision memo</div>
             </div>
           </div>
           {session.tally && <Tally tally={session.tally} />}
@@ -314,7 +320,6 @@ export function Council({
         </div>
       </Card>
 
-      {chatWith && <AdvisorChat advisor={chatWith} onClose={() => setChatWith(null)} />}
     </div>
   )
 }
@@ -358,11 +363,13 @@ function SeatCard({ advisor, seat, onTalk }: { advisor?: Advisor; seat?: Seat; o
     <Card className={cx('transition-opacity', seat.status === 'queued' && 'opacity-55')}>
       <div className="flex w-full items-center gap-3 px-4 pt-4 pb-3">
         <button onClick={onTalk} title="Speak privately">
-          <Monogram text={advisor.short} color={advisor.color} />
+          <Avatar id={advisor.id} color={advisor.color} size={38} title={advisor.person} />
         </button>
         <button onClick={() => setOpen((o) => !o)} className="min-w-0 flex-1 text-left">
           <div className="truncate text-[13.5px] font-[520]">{advisor.name}</div>
-          <div className="truncate text-[12px] text-ink-3">{advisor.office}</div>
+          <div className="truncate text-[12px] text-ink-3">
+            {advisor.person} · {advisor.office}
+          </div>
         </button>
         {seat.stance ? (
           <div className="flex w-36 shrink-0 flex-col items-end gap-1.5">
@@ -391,7 +398,7 @@ function SeatCard({ advisor, seat, onTalk }: { advisor?: Advisor; seat?: Seat; o
                 </button>
               )}
               <button onClick={onTalk} className="text-[12.5px] font-[500] text-ink-2 hover:text-ink">
-                Press them privately
+                Open their office
               </button>
             </div>
           )}
@@ -405,7 +412,7 @@ function ExchangeBubble({ from, to, r }: { from?: Advisor; to?: Advisor; r: Rebu
   if (!from) return null
   return (
     <div className="flex gap-3">
-      <Monogram text={from.short} color={from.color} size={30} />
+      <Avatar id={from.id} color={from.color} size={32} title={from.person} />
       <div className="min-w-0 flex-1 rounded-[18px] rounded-tl-md bg-panel px-4 py-3 ring-1 ring-line">
         <div className="mb-1 flex items-center gap-1.5 text-[12.5px] text-ink-3">
           <span className="font-[520] text-ink">{from.name}</span>

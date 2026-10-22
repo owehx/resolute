@@ -8,6 +8,7 @@ export type Advisor = {
   lens: string
   feeds: string[]
   desks: string[]
+  person: string
 }
 
 export type Alert = {
@@ -68,6 +69,7 @@ export type Situation = {
   labor: {
     unemployment: { value: number; prev: number; period: string; series: number[] }
     inflation: { value: number; period: string }
+    kitchen?: { id: string; label: string; yoy: number | null }[]
   } | null
   executive_orders: ExecutiveOrder[]
   news: Record<string, NewsItem[]>
@@ -85,6 +87,14 @@ export type Situation = {
     curve: { tenor: string; rate: number }[]
   } | null
   congress: Bill[]
+  deficit: {
+    as_of: string
+    fiscal_year: string
+    receipts: number
+    outlays: number
+    deficit: number
+    months: { month: string; deficit: number | null }[]
+  } | null
 }
 
 export type Storm = {
@@ -213,4 +223,23 @@ export function timeAgo(iso: string | null | undefined): string {
 export function tidy(s: string): string {
   if (s !== s.toUpperCase()) return s
   return s.toLowerCase().replace(/\b\w/g, (c) => c.toUpperCase())
+}
+
+export type Tool = {
+  id: string
+  label: string
+  pitch: string
+  kind: string
+  placeholder: string
+  example: string
+  needs_input: boolean
+}
+
+/** "Dr. Anne Whitfield" → "Whitfield" */
+export function surname(person: string) {
+  return person.trim().split(/\s+/).pop() ?? person
+}
+
+export function go(hash: string) {
+  window.location.hash = hash
 }

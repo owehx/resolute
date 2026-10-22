@@ -181,11 +181,21 @@ async def national_debt() -> dict:
 
 # ── BLS ──────────────────────────────────────────────────────────────────────
 
+# What a family actually pays for, year over year (CPI-U, not seasonally adjusted).
+KITCHEN = {
+    "CUUR0000SAF11": "Groceries",
+    "CUUR0000SETB01": "Gasoline",
+    "CUUR0000SAH1": "Shelter",
+    "CUUR0000SEHF01": "Electricity",
+    "CUUR0000SAM": "Medical care",
+    "CUUR0000SETA02": "Used cars",
+}
+
 async def labor() -> dict | None:
     async def load() -> dict:
         resp = await client().post(
             "https://api.bls.gov/publicAPI/v1/timeseries/data/",
-            json={"seriesid": ["LNS14000000", "CUUR0000SA0"]},
+            json={"seriesid": ["LNS14000000", "CUUR0000SA0", *KITCHEN]},
         )
         resp.raise_for_status()
         # BLS marks months it could not publish (e.g. a lapse in appropriations) with "-".
@@ -196,7 +206,16 @@ async def labor() -> dict | None:
         cpi_now = float(cpi[0]["value"])
         cpi_year_ago = next(float(r["value"]) for r in cpi
                             if r["period"] == cpi[0]["period"] and int(r["year"]) == int(cpi[0]["year"]) - 1)
+        def yoy(sid: str) -> float | None:
+            rows = series.get(sid) or []
+            if not rows:
+                return None
+            ago = next((float(r["value"]) for r in rows if r["period"] == rows[0]["period"]
+                        and int(r["year"]) == int(rows[0]["year"]) - 1), None)
+            return round((float(rows[0]["value"]) / ago - 1) * 100, 1) if ago else None
+
         return {
+            "kitchen": [{"id": sid, "label": label, "yoy": yoy(sid)} for sid, label in KITCHEN.items()],
             "unemployment": {"value": float(unemp[0]["value"]), "prev": float(unemp[1]["value"]),
                              "period": f'{unemp[0]["periodName"]} {unemp[0]["year"]}',
                              "series": [float(r["value"]) for r in reversed(unemp[:12])]},
@@ -238,6 +257,7 @@ DESKS: dict[str, tuple[str, str]] = {
     "courts": ("Courts", "\"Supreme Court\" OR \"federal judge\""),
     "energy": ("Energy", "energy OR oil OR climate OR grid"),
     "tech": ("Tech", "\"artificial intelligence\" OR cybersecurity OR semiconductors"),
+    "health": ("Health", "\"public health\" OR CDC OR hospitals OR Medicare OR outbreak"),
 }
 
 
@@ -434,3 +454,37 @@ async def congress() -> list[dict]:
         return out
 
     return await cached("congress", 3600, load, [])
+
+
+# ── Deficit: Monthly Treasury Statement ──────────────────────────────────────
+
+_FY_MONTHS = ["October", "November", "December", "January", "February", "March", "April", "May",
+              "June", "July", "August", "September"]
+
+
+async def deficit() -> dict | None:
+    async def load() -> dict:
+        data = await _json(
+            "https://api.fiscaldata.treasury.gov/services/api/fiscal_service/v1/accounting/mts/mts_table_1",
+            {"sort": "-record_date", "page[size]": "20",
+             "fields": "record_date,classification_desc,current_month_gross_rcpt_amt,"
+                       "current_month_gross_outly_amt,current_month_dfct_sur_amt"},
+        )
+        rows = data["data"]
+        latest = rows[0]["record_date"]
+        rows = [r for r in rows if r["record_date"] == latest]
+        num = lambda v: float(v) if v not in (None, "null", "") else None
+        by = {r["classification_desc"]: r for r in rows}
+        ytd = by.get("Year-to-Date", {})
+        fy = next((r["classification_desc"] for r in rows if r["classification_desc"].startswith("FY ")), "")
+        months = [{"month": m[:3], "deficit": num(by[m]["current_month_dfct_sur_amt"])}
+                  for m in _FY_MONTHS if m in by]
+        return {
+            "as_of": latest, "fiscal_year": fy,
+            "receipts": num(ytd.get("current_month_gross_rcpt_amt")),
+            "outlays": num(ytd.get("current_month_gross_outly_amt")),
+            "deficit": num(ytd.get("current_month_dfct_sur_amt")),
+            "months": months,
+        }
+
+    return await cached("mts", 6 * 3600, load, None)

@@ -3,19 +3,19 @@
 **An AI advisory council for the President of the United States.**
 COSC 490 Senior Project · Project 2 — *AI agents advising the US President (≥10 top-level agents)* · Morgan State University
 
-Thirteen advisor agents — each one a real cabinet-level portfolio — sit around a 3D table, read the live federal data
-for their portfolio, take a position on the decision in front of the President, answer each other in a debate round,
-and hand the floor to a Chief of Staff agent who writes the decision memo.
+Thirteen principals — each a real cabinet-level portfolio, played by a fictional official — run their own offices
+with live federal data and purpose-built tools, and meet in the Cabinet Room to argue a decision out before the Chief
+of Staff writes the memo.
 
 ## What it does
 
 | Screen | What you get |
 |---|---|
 | **Situation Room** | 12 live indicators (national debt ticking in real time, unemployment, CPI, 10-year yield, geomagnetic storms, weather alerts, tropical cyclones, wildfires, FEMA declarations, exploited vulnerabilities, earthquakes); a U.S. map with four layers (weather alerts, FEMA, wildfires, earthquakes) and a briefing for any state you click; a world map of where today's headlines point, with live storm positions; the yield curve; cyber; hazards; eight news desks; executive orders; Congress. Every panel has an "ask the council" hook. |
-| **Council Chamber** | A live 3D room: the President at the head of an oval table, the Chief of Staff at the foot, thirteen advisors around it. Put a decision to the council and watch it run — advisors light up and nod as they speak, their stance and confidence appear over their heads, and debate arcs are drawn between colleagues who answer each other. The decision memo streams in beside the room. |
-| **Private line** | Click any advisor (in the room, on a position card, or on the roster) to talk to them one-on-one. Each answers from its own live briefing. |
-| **President's Daily Brief** | The Chief of Staff reads every feed and writes the day's brief, with the President at the Resolute desk above it. |
-| **Advisors** | The roster: each agent's mandate, how it argues, and exactly which live feeds it reads. |
+| **Offices** | Every principal has an office of its own: the instruments that portfolio watches (Treasury: live debt, the deficit month by month, the yield curve; NEC: the kitchen table — groceries, gas, rent, power; DHS: the hazard map; Counsel: executive orders, courts, bills…) and a desk of signature jobs that return documents, not chat — **Prep my call** (call sheet), **Escalation options** (five-rung ladder), **Can I legally do this?** (ruling + litigation risk), **What does it cost?** (cost score + odds Congress funds it), **Kitchen-table test**, **Who needs help now?** (triage), **What do we actually know?** (intel estimate), **Prep the presser**, **Write the post**. Plus a private line to the official. |
+| **Before you post** | Draft a post; Communications, Counsel, Treasury, State and the NSA review it in parallel — Go / Caution / Stop, why, the fix, and better words. |
+| **Cabinet Room** | Put a decision to the Cabinet: seats light up as officials speak, stances and confidence appear under each portrait, debate arcs connect officials who answer each other, and the decision memo streams in beside the room. |
+| **President's Daily Brief** | The Chief of Staff reads every feed and writes the day's brief. |
 
 ## How the council works
 
@@ -79,18 +79,19 @@ Needs Python 3.12 via [uv](https://docs.astral.sh/uv/), Node 20+, and a signed-i
 ## Stack
 
 - **Backend** — Python 3.12, FastAPI, asyncio fan-out with bounded parallelism, httpx, Pydantic v2, SSE streaming.
-- **Frontend** — React 19 + TypeScript + Vite, Tailwind v4, three.js via react-three-fiber/drei for the chamber and
-  the Oval Office, d3-geo + TopoJSON for the maps, react-markdown for the memos.
+- **Frontend** — React 19 + TypeScript + Vite, Tailwind v4, d3-geo + TopoJSON for the maps, react-markdown for the
+  memos. Portraits of the (fictional) officials are generated with FLUX — `tools/generate_portraits.py`.
 
 ```
 backend/app/
   main.py            API + serves the built UI
   agents/roster.py   the 13 advisors + Chief of Staff: mandates, lenses, feeds, prompts
   agents/council.py  route → deliberate → debate → decide; private chat; daily brief
+  agents/offices.py  each office's signature tools, their document kinds, and the before-you-post review
   agents/briefing.py turns live feeds into per-portfolio briefings
   data/sources.py    every live feed
   llm/               claude_local · codex_local · gemini · auto fallback
 frontend/src/
-  views/             SituationRoom · Council · DailyBrief · Advisors
-  components/        Chamber (3D) · PresidentMascot (3D) · USMap · WorldWatch · AdvisorChat
+  views/             SituationRoom · Office · Council · PostCheck · DailyBrief · Advisors
+  components/        CabinetRoom · Documents (one layout per document kind) · USMap · WorldWatch · AdvisorChat
 ```

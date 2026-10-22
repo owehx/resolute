@@ -172,3 +172,21 @@ body {
     transition: none !important;
   }
 }
+
+/* Cabinet Room */
+.arc-flow {
+  animation: arc-flow 1.2s linear infinite;
+}
+@keyframes arc-flow {
+  to {
+    stroke-dashoffset: -26;
+  }
+}
+.seat-speaking {
+  animation: seat-pulse 1.1s ease-in-out infinite;
+}
+@keyframes seat-pulse {
+  50% {
+    box-shadow: 0 0 0 6px var(--seat-color);
+  }
+}

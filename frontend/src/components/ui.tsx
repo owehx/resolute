@@ -142,3 +142,50 @@ export const STANCE_COLOR: Record<string, string> = {
   OPPOSE: 'var(--color-bad)',
   CONDITIONAL: 'var(--color-warn)',
 }
+
+/** Portraits that exist; any other seat shows the official's initials until its portrait is generated. */
+const PORTRAITS = new Set(['president', 'cos', 'nsa'])
+export const hasPortrait = (id: string) => PORTRAITS.has(id)
+
+const INITIALS: Record<string, string> = {
+  president: 'P', cos: 'DW', nsa: 'CD', state: 'EB', defense: 'RK', treasury: 'HW', nec: 'PR', dhs: 'MV',
+  dni: 'AK', counsel: 'MH', energy: 'SO', hhs: 'AW', ostp: 'KM', omb: 'LB', comms: 'JH',
+}
+
+/** An official's portrait, cropped to the face, in a circle. */
+export function Avatar({ id, color, size = 34, title }: { id: string; color: string; size?: number; title?: string }) {
+  return (
+    <span
+      title={title}
+      className="relative inline-flex shrink-0 items-center justify-center overflow-hidden rounded-full font-[560] text-white"
+      style={{ width: size, height: size, background: '#1f2533', fontSize: size * 0.34, letterSpacing: '0.02em' }}
+    >
+      {hasPortrait(id) ? (
+        <img
+          src={`/portraits/${id}.jpg`}
+          alt=""
+          draggable={false}
+          className="absolute inset-0 h-full w-full object-cover select-none"
+          style={{ objectPosition: '50% 22%' }}
+        />
+      ) : (
+        <>
+          <span className="absolute inset-x-0 bottom-0 h-[3px]" style={{ background: color }} />
+          {INITIALS[id] ?? id.slice(0, 2).toUpperCase()}
+        </>
+      )}
+    </span>
+  )
+}
+
+/** A large portrait panel (office hero, roster), or a formal placeholder until the photo exists. */
+export function Portrait({ id, color, className, label }: { id: string; color: string; className?: string; label?: string }) {
+  return hasPortrait(id) ? (
+    <img src={`/portraits/${id}.jpg`} alt={label ?? ''} className={cx('object-cover', className)} style={{ objectPosition: '50% 25%' }} draggable={false} />
+  ) : (
+    <div className={cx('relative flex items-center justify-center bg-[#1f2533] text-white', className)}>
+      <span className="text-[40px] font-[520] tracking-[0.04em] opacity-90">{INITIALS[id] ?? ''}</span>
+      <span className="absolute inset-x-0 bottom-0 h-1.5" style={{ background: color }} />
+    </div>
+  )
+}

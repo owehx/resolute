@@ -25,7 +25,7 @@ from fastapi.responses import FileResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
-from .agents import council
+from .agents import council, offices
 from .agents.roster import ADVISORS, BY_ID, CHIEF_OF_STAFF
 from .config import settings
 from .data import sources
@@ -76,6 +76,7 @@ async def situation() -> dict:
         sources.storms(), sources.wildfires(), sources.cyber(), sources.space_weather(),
         sources.yields(), sources.congress(),
     )
+    deficit = await sources.deficit()
     return {
         "storms": storms,
         "fires": fires,
@@ -83,6 +84,7 @@ async def situation() -> dict:
         "space_weather": swpc,
         "yields": yields,
         "congress": bills,
+        "deficit": deficit,
         "weather": {k: nws[k] for k in ("total", "severe", "by_state", "worst_by_state", "events")}
         | {"alerts": nws["alerts"][:60]},
         "fema": fema,
@@ -144,6 +146,34 @@ async def chat(aid: str, req: ChatRequest) -> StreamingResponse:
     if aid not in BY_ID:
         raise HTTPException(404, "unknown advisor")
     return sse(council.advisor_chat(aid, [m.model_dump() for m in req.messages]))
+
+
+@app.get("/api/offices/{aid}")
+async def get_office(aid: str) -> dict:
+    if aid not in BY_ID:
+        raise HTTPException(404, "unknown office")
+    return offices.office(aid)
+
+
+class ToolRequest(BaseModel):
+    tool: str
+    input: str = Field(default="", max_length=3000)
+
+
+@app.post("/api/offices/{aid}/run")
+async def run_tool(aid: str, req: ToolRequest) -> StreamingResponse:
+    if aid not in offices.OFFICE_TOOLS or req.tool not in {t.id for t in offices.OFFICE_TOOLS[aid]}:
+        raise HTTPException(404, "unknown tool")
+    return sse(offices.run_tool(aid, req.tool, req.input.strip(), council._today()))
+
+
+class PostCheck(BaseModel):
+    draft: str = Field(min_length=3, max_length=3000)
+
+
+@app.post("/api/post-check")
+async def post_check(req: PostCheck) -> StreamingResponse:
+    return sse(offices.post_check(req.draft.strip(), council._today()))
 
 
 @app.post("/api/brief")

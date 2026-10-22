@@ -76,7 +76,7 @@ export function SituationRoom({
 
 /* ── KPI strip ────────────────────────────────────────────────────────────── */
 
-function DebtTicker({ debt }: { debt: NonNullable<Situation['debt']> }) {
+export function DebtTicker({ debt }: { debt: NonNullable<Situation['debt']> }) {
   const base = useMemo(() => new Date(`${debt.latest.date}T20:00:00Z`).getTime(), [debt.latest.date])
   const [now, setNow] = useState(Date.now())
   useEffect(() => {
@@ -207,7 +207,7 @@ function Stat({
 
 /* ── Right column ─────────────────────────────────────────────────────────── */
 
-function PriorityAlerts({ data, onPick }: { data: Situation; onPick: (s: string) => void }) {
+export function PriorityAlerts({ data, onPick }: { data: Situation; onPick: (s: string) => void }) {
   const seen = new Set<string>()
   const items = data.weather.alerts
     .filter((a) => a.rank >= 3 && a.states.length > 0)
@@ -376,7 +376,7 @@ function Group({ title, children }: { title: string; children: React.ReactNode }
 
 /* ── News + orders ────────────────────────────────────────────────────────── */
 
-function NewsWire({ data, onAsk }: { data: Situation; onAsk: (q: string) => void }) {
+export function NewsWire({ data, onAsk }: { data: Situation; onAsk: (q: string) => void }) {
   const desks = Object.keys(data.desks)
   const [desk, setDesk] = useState(desks[0])
   const items = data.news[desk] ?? []
@@ -415,7 +415,7 @@ function NewsWire({ data, onAsk }: { data: Situation; onAsk: (q: string) => void
   )
 }
 
-function ExecutiveOrders({ data }: { data: Situation }) {
+export function ExecutiveOrders({ data }: { data: Situation }) {
   return (
     <Card>
       <CardHead title="Executive orders" hint="Federal Register" />
@@ -443,7 +443,7 @@ function ExecutiveOrders({ data }: { data: Situation }) {
 
 /* ── Markets, cyber, storms, Congress ─────────────────────────────────────── */
 
-function YieldCurve({ data }: { data: Situation }) {
+export function YieldCurve({ data }: { data: Situation }) {
   const y = data.yields
   if (!y) return null
   const W = 340
@@ -481,7 +481,7 @@ function YieldCurve({ data }: { data: Situation }) {
   )
 }
 
-function Cyber({ data, onAsk }: { data: Situation; onAsk: (q: string) => void }) {
+export function Cyber({ data, onAsk }: { data: Situation; onAsk: (q: string) => void }) {
   return (
     <Card className="flex flex-col">
       <CardHead title="Cyber" hint="CISA known exploited vulnerabilities" />
@@ -519,7 +519,7 @@ function Cyber({ data, onAsk }: { data: Situation; onAsk: (q: string) => void })
   )
 }
 
-function Storms({ data, onAsk }: { data: Situation; onAsk: (q: string) => void }) {
+export function Storms({ data, onAsk }: { data: Situation; onAsk: (q: string) => void }) {
   const top = [...data.fires.items].filter((f) => (f.contained ?? 0) < 50).slice(0, 3)
   return (
     <Card className="flex flex-col">
@@ -562,7 +562,7 @@ function Storms({ data, onAsk }: { data: Situation; onAsk: (q: string) => void }
   )
 }
 
-function Congress({ data, onAsk }: { data: Situation; onAsk: (q: string) => void }) {
+export function Congress({ data, onAsk }: { data: Situation; onAsk: (q: string) => void }) {
   return (
     <Card>
       <CardHead title="Congress" hint="Most recently active bills · Congress.gov" />

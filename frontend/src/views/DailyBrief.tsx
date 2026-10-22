@@ -2,8 +2,7 @@ import { RotateCw } from 'lucide-react'
 import { useRef, useState } from 'react'
 import Markdown from 'react-markdown'
 import remarkGfm from 'remark-gfm'
-import { PresidentMascot } from '../components/PresidentMascot'
-import { Card, Monogram, Pill, cx } from '../components/ui'
+import { Avatar, Card, Pill, cx } from '../components/ui'
 import { stream } from '../lib/api'
 
 type State = { status: 'idle' | 'writing' | 'done' | 'error'; text: string; error?: string; model?: string }
@@ -11,7 +10,7 @@ type State = { status: 'idle' | 'writing' | 'done' | 'error'; text: string; erro
 // The brief is kept for the session so switching tabs doesn't throw it away.
 let kept: State = { status: 'idle', text: '' }
 
-export function DailyBrief({ active = true }: { active?: boolean }) {
+export function DailyBrief(_: { active?: boolean }) {
   const [s, setS] = useState<State>(kept)
   const abort = useRef<AbortController | null>(null)
   const set = (fn: (p: State) => State) =>
@@ -47,12 +46,18 @@ export function DailyBrief({ active = true }: { active?: boolean }) {
   return (
     <div className="mx-auto max-w-[860px]">
       <Card className="overflow-hidden">
-        <PresidentMascot state={s.status === 'writing' ? 'speaking' : 'idle'} active={active} className="h-[260px] w-full" />
+        <div className="flex h-[200px] items-end gap-5 bg-[#1b1d22] px-8 pb-6">
+          <Avatar id="president" color="#c8102e" size={120} />
+          <div className="pb-2 text-white">
+            <div className="text-[12.5px] text-white/60">For the President</div>
+            <div className="text-[26px] font-[540] tracking-[-0.02em]">The Daily Brief</div>
+          </div>
+        </div>
         <div className="flex flex-wrap items-center justify-between gap-3 px-8 pt-7">
           <div className="flex items-center gap-3">
-            <Monogram text="CoS" color="#1b1b1b" size={36} />
+            <Avatar id="cos" color="#1b1b1b" size={40} />
             <div>
-              <div className="text-[13.5px] font-[520]">Written by the Chief of Staff</div>
+              <div className="text-[13.5px] font-[520]">Written by Daniel Whitaker, Chief of Staff</div>
               <div className="text-[12.5px] text-ink-3">{today} · from live federal data</div>
             </div>
           </div>

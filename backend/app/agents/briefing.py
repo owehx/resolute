@@ -18,12 +18,12 @@ def _money(x: float) -> str:
 
 async def snapshot() -> dict:
     keys = ("nws", "fema", "quakes", "debt", "labor", "eos", "storms", "fires", "cyber", "swpc",
-            "yields", "congress", "news")
+            "yields", "congress", "deficit", "news")
     values = await asyncio.gather(
         sources.weather_alerts(), sources.fema_declarations(), sources.earthquakes(),
         sources.national_debt(), sources.labor(), sources.executive_orders(), sources.storms(),
         sources.wildfires(), sources.cyber(), sources.space_weather(), sources.yields(),
-        sources.congress(), sources.all_news(5),
+        sources.congress(), sources.deficit(), sources.all_news(5),
     )
     return dict(zip(keys, values))
 
@@ -56,7 +56,13 @@ def _feed_text(name: str, s: dict) -> str | None:
         lab = s["labor"]
         return (f"BLS: unemployment {lab['unemployment']['value']}% ({lab['unemployment']['period']}, "
                 f"prior month {lab['unemployment']['prev']}%); CPI inflation "
-                f"{lab['inflation']['value']}% year over year ({lab['inflation']['period']}).")
+                f"{lab['inflation']['value']}% year over year ({lab['inflation']['period']}). Kitchen table, "
+                f"year over year: " + ", ".join(f"{k['label'].lower()} {k['yoy']:+}%" for k in lab.get("kitchen", [])
+                                                 if k["yoy"] is not None) + ".")
+    if name == "deficit" and s["deficit"]:
+        d = s["deficit"]
+        return (f"Monthly Treasury Statement ({d['fiscal_year']}, through {d['as_of']}): receipts "
+                f"{_money(d['receipts'])}, outlays {_money(d['outlays'])}, deficit {_money(d['deficit'])}.")
     if name == "storms" and s["storms"]["items"]:
         rows = [f"  - {x['kind']} {x['name']} ({x['basin']}): {x['wind_mph']} mph winds at "
                 f"{x['lat']}, {x['lon']}, moving {x['speed_mph']} mph" for x in s["storms"]["items"]]
@@ -108,7 +114,7 @@ def for_advisor(a: Advisor, s: dict) -> str:
 
 
 def full(s: dict) -> str:
-    blocks = [_feed_text(f, s) for f in ("nws", "storms", "fires", "fema", "quakes", "debt", "yields",
+    blocks = [_feed_text(f, s) for f in ("nws", "storms", "fires", "fema", "quakes", "debt", "deficit", "yields",
                                           "labor", "cyber", "swpc", "eos", "congress")]
     blocks += [_desk_text(d, s) for d in sources.DESKS]
     return "\n\n".join(b for b in blocks if b)

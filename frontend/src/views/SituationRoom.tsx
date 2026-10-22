@@ -101,7 +101,7 @@ function Kpis({ data }: { data: Situation }) {
         <div className="flex items-start justify-between gap-4">
           <div className="min-w-0">
             <div className="text-[12.5px] text-ink-3">National debt · live estimate</div>
-            <div className="mt-2 truncate text-[28px] leading-none font-[520] tracking-[-0.03em]">
+            <div className="mt-2 truncate text-[22px] leading-none font-[520] tracking-[-0.03em] sm:text-[28px]">
               {debt ? <DebtTicker debt={debt} /> : '—'}
             </div>
             {debt && (
@@ -191,10 +191,14 @@ function Stat({
     <Card className="p-5">
       <div className="text-[12.5px] text-ink-3">{label}</div>
       <div className="mt-2 flex items-end justify-between gap-2">
-        <div className={cx('tnum text-[30px] leading-none font-[520] tracking-[-0.03em]', tone === 'warn' && 'text-warn')}>
+        <div className={cx('tnum text-[26px] leading-none font-[520] tracking-[-0.03em] sm:text-[30px]', tone === 'warn' && 'text-warn')}>
           {value}
         </div>
-        {spark && <Spark values={spark} width={64} height={28} />}
+        {spark && (
+          <span className="hidden sm:block">
+            <Spark values={spark} width={64} height={28} />
+          </span>
+        )}
       </div>
       <div className="mt-2.5 truncate text-[12.5px] text-ink-2">{foot}</div>
     </Card>

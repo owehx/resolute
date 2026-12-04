@@ -19,6 +19,7 @@
     "react-dom": "^19.3.1",
     "react-markdown": "^10.1.0",
     "remark-gfm": "^4.0.1",
+    "satellite.js": "7.1.0",
     "three": "^0.186.1",
     "topojson-client": "^3.1.0"
   },

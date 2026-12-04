@@ -7,14 +7,28 @@ import { ArrowLeft, ArrowUpRight, Loader2, Play, Sparkles, X } from 'lucide-reac
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { AdvisorChat } from '../components/AdvisorChat'
 import { KIND_LABEL, OfficeDocument } from '../components/Documents'
+import { OfficeMarkets } from '../components/markets/OfficeMarkets'
 import { USMap, type Layer } from '../components/USMap'
 import { WorldWatch } from '../components/WorldWatch'
 import { Avatar, Card, CardHead, Portrait, Segmented, Spark, cx } from '../components/ui'
-import { getJSON, go, stream, surname, timeAgo, type Advisor, type Situation, type Tool } from '../lib/api'
+import {
+  getJSON,
+  go,
+  send,
+  stream,
+  surname,
+  timeAgo,
+  type Advisor,
+  type SavedDocument,
+  type Situation,
+  type Tool,
+} from '../lib/api'
+import { handle, publish } from '../lib/commands'
 import { Congress, Cyber, DebtTicker, ExecutiveOrders, Storms, YieldCurve } from './SituationRoom'
 
 type Run = {
   key: number
+  docId?: string
   tool: Tool
   input: string
   status: 'working' | 'done' | 'error'
@@ -25,8 +39,27 @@ type Run = {
   at: string
 }
 
-// Documents survive leaving and re-entering an office for the rest of the visit.
+// Documents in flight survive leaving and re-entering an office; finished ones are
+// also kept on the server, so they survive a reload too.
 const RUNS: Record<string, Run[]> = {}
+let nextKey = 1
+
+function fromSaved(d: SavedDocument, tools: Tool[]): Run {
+  const tool =
+    tools.find((t) => t.id === d.tool) ??
+    ({ id: d.tool, label: d.tool, pitch: '', kind: d.kind, placeholder: '', example: '', needs_input: false } as Tool)
+  return {
+    key: nextKey++,
+    docId: d.id,
+    tool,
+    input: d.input,
+    status: 'done',
+    chars: 0,
+    kind: d.kind,
+    data: d.data,
+    at: new Date(d.created_at * 1000).toISOString(),
+  }
+}
 
 export function Office({
   id,
@@ -44,39 +77,107 @@ export function Office({
   const [active, setActive] = useState(0)
   const [input, setInput] = useState('')
   const [runs, setRuns] = useState<Run[]>(RUNS[id] ?? [])
-  const keyRef = useRef(0)
+  const autoRan = useRef<string | null>(null)
 
   useEffect(() => {
     setTools([])
     setActive(0)
     setInput('')
     setRuns(RUNS[id] ?? [])
-    getJSON<{ tools: Tool[] }>(`/api/offices/${id}`).then((o) => setTools(o.tools))
+    let live = true
+    Promise.all([
+      getJSON<{ tools: Tool[] }>(`/api/offices/${id}`),
+      getJSON<{ documents: SavedDocument[] }>(`/api/offices/${id}/documents`).catch(() => ({ documents: [] })),
+    ]).then(([o, d]) => {
+      if (!live) return
+      setTools(o.tools)
+      setRuns((current) => {
+        const known = new Set(current.map((r) => r.docId).filter(Boolean))
+        return [...current, ...d.documents.filter((x) => !known.has(x.id)).map((x) => fromSaved(x, o.tools))]
+      })
+      // A job handed over from elsewhere (e.g. "Draft the announcement" after a decision).
+      const handed = sessionStorage.getItem('resolute:office-run')
+      if (handed) {
+        try {
+          const job = JSON.parse(handed) as { office: string; tool: string; input: string }
+          const i = o.tools.findIndex((t) => t.id === job.tool)
+          if (job.office === id && i >= 0 && autoRan.current !== handed) {
+            sessionStorage.removeItem('resolute:office-run')
+            autoRan.current = handed
+            setActive(i)
+            run(o.tools[i], job.input)
+          }
+        } catch {
+          sessionStorage.removeItem('resolute:office-run')
+        }
+      }
+    })
+    return () => {
+      live = false
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [id])
 
   useEffect(() => {
     RUNS[id] = runs
   }, [runs, id])
 
-  if (!advisor) return null
-  const tool = tools[active]
-  const first = surname(advisor.person)
-
   const run = async (t: Tool, text: string) => {
-    const key = ++keyRef.current
+    const key = nextKey++
     const entry: Run = { key, tool: t, input: text, status: 'working', chars: 0, at: new Date().toISOString() }
     setRuns((r) => [entry, ...r])
     const patch = (fn: (r: Run) => Run) => setRuns((all) => all.map((r) => (r.key === key ? fn(r) : r)))
     try {
       await stream(`/api/offices/${id}/run`, { tool: t.id, input: text }, (e) => {
         if (e.type === 'progress') patch((r) => ({ ...r, chars: e.chars }))
-        if (e.type === 'result') patch((r) => ({ ...r, status: 'done', kind: e.kind, data: e.data }))
+        if (e.type === 'result') patch((r) => ({ ...r, status: 'done', kind: e.kind, data: e.data, docId: e.id }))
         if (e.type === 'error') patch((r) => ({ ...r, status: 'error', error: e.error }))
       })
     } catch (err: any) {
       patch((r) => ({ ...r, status: 'error', error: String(err?.message ?? err) }))
     }
   }
+
+  const discard = (r: Run) => {
+    setRuns((all) => all.filter((x) => x.key !== r.key))
+    if (r.docId) send(`/api/documents/${r.docId}`, 'DELETE').catch(() => {})
+  }
+
+  /* ── Voice / command bus: run a desk job in this office ── */
+  const latest = useRef({ id, tools, run })
+  latest.current = { id, tools, run }
+  useEffect(() => {
+    publish({ office: id })
+    return () => publish({ office: null })
+  }, [id])
+  useEffect(() => {
+    if (!tools.length) return
+    return handle('run_office_tool', async (c) => {
+      const want = (c.office || '').toLowerCase()
+      // The route may be switching to another office: give it a moment to mount and load its desk.
+      for (let i = 0; i < 50 && (latest.current.id !== want || !latest.current.tools.length); i++) {
+        if (!window.location.hash.startsWith(`#office/${want}`)) break
+        await new Promise((r) => setTimeout(r, 100))
+      }
+      const { id: here, tools: desk, run: runTool } = latest.current
+      if (here !== want) return { ok: false, message: `Open the ${want} office first.` }
+      const q = (c.tool || '').toLowerCase().trim()
+      const t =
+        desk.find((x) => x.id === q) ??
+        desk.find((x) => x.label.toLowerCase() === q) ??
+        desk.find((x) => x.label.toLowerCase().includes(q) || (q && q.includes(x.id))) ??
+        bestTool(desk, q)
+      if (!t) return { ok: false, message: `This office's desk has: ${desk.map((x) => `${x.id} (${x.label})`).join(', ')}.` }
+      const input = (c.input ?? '').trim() || (t.needs_input ? t.example : '')
+      setActive(desk.indexOf(t))
+      runTool(t, input)
+      return { ok: true, message: `Running ${t.label}${input ? ` on "${input.slice(0, 80)}"` : ''}…`, data: { tool: t.id, input } }
+    })
+  }, [id, tools])
+
+  if (!advisor) return null
+  const tool = tools[active]
+  const first = surname(advisor.person)
 
   const submit = () => {
     if (!tool) return
@@ -197,7 +298,7 @@ export function Office({
               key={r.key}
               run={r}
               advisor={advisor}
-              onClose={() => setRuns((all) => all.filter((x) => x.key !== r.key))}
+              onClose={() => discard(r)}
               onCheckPost={onPost}
             />
           ))}
@@ -212,6 +313,7 @@ export function Office({
         {/* Instruments + private line */}
         <div className="min-w-0 space-y-4">
           {data && <Instruments id={advisor.id} data={data} />}
+          <OfficeMarkets office={advisor.id} name={surname(advisor.person)} />
           <AdvisorChat advisor={advisor} inline />
         </div>
       </div>
@@ -250,7 +352,7 @@ function RunCard({
         {run.status === 'working' ? (
           <Loader2 size={16} className="animate-spin text-ink-3" />
         ) : (
-          <button onClick={onClose} aria-label="Dismiss" className="flex h-8 w-8 items-center justify-center rounded-full text-ink-3 hover:bg-soft">
+          <button onClick={onClose} aria-label="Discard" title="Discard this document" className="flex h-8 w-8 items-center justify-center rounded-full text-ink-3 hover:bg-soft">
             <X size={15} strokeWidth={1.75} />
           </button>
         )}
@@ -684,4 +786,20 @@ function PostPrompt() {
       </button>
     </Card>
   )
+}
+
+/** The desk job whose label shares the most words with what was asked. */
+function bestTool(desk: Tool[], q: string): Tool | undefined {
+  const words = new Set(q.match(/[a-z]+/g) ?? [])
+  let best: Tool | undefined
+  let score = 0
+  for (const t of desk) {
+    const tw = `${t.label} ${t.pitch}`.toLowerCase().match(/[a-z]{3,}/g) ?? []
+    const hits = tw.filter((w) => words.has(w)).length
+    if (hits > score) {
+      score = hits
+      best = t
+    }
+  }
+  return best
 }

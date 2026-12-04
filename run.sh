@@ -12,7 +12,7 @@ PORT="${PORT:-8490}"
 
 if [ "${1:-}" = "dev" ]; then
   (cd backend && uv run uvicorn app.main:app --reload --port "$PORT") &
-  sed -i '' "s#http://127.0.0.1:[0-9]*#http://127.0.0.1:$PORT#" frontend/vite.config.ts
+  export API_PORT="$PORT"
   cd frontend && exec npm run dev
 fi
 

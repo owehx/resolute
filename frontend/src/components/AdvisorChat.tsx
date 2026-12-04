@@ -20,7 +20,7 @@ export function AdvisorChat({ advisor, onClose, inline }: { advisor: Advisor; on
   const [msgs, setMsgs] = useState<Msg[]>(threads[advisor.id] ?? [])
   const [draft, setDraft] = useState('')
   const [busy, setBusy] = useState(false)
-  const end = useRef<HTMLDivElement>(null)
+  const box = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
     setMsgs(threads[advisor.id] ?? [])
@@ -28,7 +28,9 @@ export function AdvisorChat({ advisor, onClose, inline }: { advisor: Advisor; on
 
   useEffect(() => {
     threads[advisor.id] = msgs
-    end.current?.scrollIntoView({ block: 'end' })
+    // Scroll the conversation box itself. scrollIntoView would also scroll the page,
+    // which dragged every office down to its chat on open.
+    if (box.current && msgs.length) box.current.scrollTop = box.current.scrollHeight
   }, [msgs, advisor.id])
 
   useEffect(() => {
@@ -90,7 +92,7 @@ export function AdvisorChat({ advisor, onClose, inline }: { advisor: Advisor; on
           )}
         </header>
 
-        <div className="scroll-thin min-h-0 flex-1 space-y-3 overflow-y-auto px-5 py-3">
+        <div ref={box} className="scroll-thin min-h-0 flex-1 space-y-3 overflow-y-auto px-5 py-3">
           {msgs.length === 0 && (
             <div className="pt-6">
               <p className="text-[13.5px] text-ink-2">{advisor.mandate}</p>
@@ -121,7 +123,6 @@ export function AdvisorChat({ advisor, onClose, inline }: { advisor: Advisor; on
               </div>
             ),
           )}
-          <div ref={end} />
         </div>
 
         <div className="p-3">

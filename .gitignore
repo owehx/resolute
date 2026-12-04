@@ -5,3 +5,8 @@ __pycache__/
 *.pyc
 .env
 .DS_Store
+var/
+
+# private class notes
+CONTEXT.md
+.ruff_cache/

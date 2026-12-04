@@ -6,7 +6,8 @@
 import { ArrowUpRight, Check, Loader2, ShieldCheck } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { Avatar, Card, cx } from '../components/ui'
-import { stream, type Advisor } from '../lib/api'
+import { go, stream, type Advisor } from '../lib/api'
+import { handle } from '../lib/commands'
 
 type Review = { status: 'waiting' | 'working' | 'done' | 'error'; data?: any; error?: string }
 
@@ -65,6 +66,23 @@ export function PostCheck({ advisors, active }: { advisors: Advisor[]; active: b
       setRunning(false)
     }
   }
+
+  /* ── Voice / command bus ── */
+  const latest = useRef({ check, running })
+  latest.current = { check, running }
+  useEffect(
+    () =>
+      handle('check_post', (c) => {
+        const text = c.draft?.trim()
+        if (!text || text.length < 3) return { ok: false, message: 'I need the words of the post to check.' }
+        if (!window.location.hash.startsWith('#post')) go('post')
+        if (latest.current.running) return { ok: false, message: 'A check is already running; give it a few seconds.' }
+        setDraft(text)
+        latest.current.check(text)
+        return { ok: true, message: 'Five offices are checking it now: press, legal, markets, allies and security.' }
+      }),
+    [],
+  )
 
   const done = Object.values(reviews).filter((r) => r.status === 'done')
   const worst = done.some((r) => r.data?.verdict === 'STOP')

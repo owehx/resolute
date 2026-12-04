@@ -9,7 +9,7 @@ const W = 960
 const H = 470
 
 /** How headlines name a country. Anything not listed matches on its map name. */
-const ALIASES: Record<string, string[]> = {
+export const ALIASES: Record<string, string[]> = {
   Russia: ['Russia', 'Kremlin', 'Moscow', 'Putin'],
   China: ['China', 'Chinese', 'Beijing', 'Xi Jinping'],
   Ukraine: ['Ukrain', 'Kyiv', 'Zelensky'],

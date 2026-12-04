@@ -15,7 +15,7 @@ import shutil
 import tempfile
 from collections.abc import AsyncIterator
 
-from .base import LLMError, LLMProvider
+from .base import LLMError, LLMProvider, Tier
 
 _SANDBOX = tempfile.mkdtemp(prefix="resolute-codex-")
 _BIN = os.environ.get("CODEX_BIN") or shutil.which("codex") or "/opt/homebrew/bin/codex"
@@ -27,10 +27,11 @@ class CodexLocalProvider(LLMProvider):
     def __init__(self) -> None:
         self.model = os.environ.get("CODEX_MODEL", "gpt-5 (ChatGPT plan)")
 
-    async def stream(self, system: str, prompt: str, *, fast: bool = False) -> AsyncIterator[str]:
+    async def stream(self, system: str, prompt: str, *, tier: Tier = "standard") -> AsyncIterator[str]:
+        fast = tier == "fast"
         args = [_BIN, "exec", "--skip-git-repo-check", "--ephemeral", "--json",
                 "--sandbox", "read-only",
-                "-c", f'model_reasoning_effort="{"minimal" if fast else "low"}"']
+                "-c", f'model_reasoning_effort="{"minimal" if fast else "medium" if tier == "deep" else "low"}"']
         if os.environ.get("CODEX_MODEL"):
             args += ["-m", os.environ["CODEX_MODEL"]]
         args.append("-")

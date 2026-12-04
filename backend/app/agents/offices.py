@@ -15,6 +15,7 @@ import re
 from collections.abc import AsyncIterator
 from dataclasses import asdict, dataclass
 
+from .. import store
 from ..llm import LLMError, engine_name, get_provider
 from . import briefing
 from .roster import BY_ID
@@ -229,9 +230,11 @@ async def run_tool(aid: str, tool_id: str, text: str, today: str) -> AsyncIterat
         yield {"type": "error", "error": str(exc)}
         return
     try:
-        yield {"type": "result", "kind": tool.kind, "data": parse_json(raw)}
+        kind, data = tool.kind, parse_json(raw)
     except (ValueError, json.JSONDecodeError):
-        yield {"type": "result", "kind": "text", "data": {"text": raw}}
+        kind, data = "text", {"text": raw}
+    doc = store.save_document(aid, tool_id, text, kind, data)
+    yield {"type": "result", "kind": kind, "data": data, "id": doc}
 
 
 # ── Before you post ──────────────────────────────────────────────────────────

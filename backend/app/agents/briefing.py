@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import asyncio
 
-from ..data import sources
+from ..data import markets, sources
 from .roster import Advisor
 
 
@@ -18,12 +18,13 @@ def _money(x: float) -> str:
 
 async def snapshot() -> dict:
     keys = ("nws", "fema", "quakes", "debt", "labor", "eos", "storms", "fires", "cyber", "swpc",
-            "yields", "congress", "deficit", "news")
+            "yields", "congress", "deficit", "news", "markets", "office_markets")
     values = await asyncio.gather(
         sources.weather_alerts(), sources.fema_declarations(), sources.earthquakes(),
         sources.national_debt(), sources.labor(), sources.executive_orders(), sources.storms(),
         sources.wildfires(), sources.cyber(), sources.space_weather(), sources.yields(),
-        sources.congress(), sources.deficit(), sources.all_news(5),
+        sources.congress(), sources.deficit(), sources.all_news(5), markets.board(),
+        markets.all_offices(),
     )
     return dict(zip(keys, values))
 
@@ -92,6 +93,10 @@ def _feed_text(name: str, s: dict) -> str | None:
         rows = [f"  - {b['label']} {b['title']} — {b['action'][:110] if b['action'] else ''}"
                 for b in s["congress"][:6]]
         return "Congress — most recently active bills:\n" + "\n".join(rows)
+    if name.startswith("markets"):
+        wanted = {"markets:war": ("war",), "markets:economy": ("economy",),
+                  "markets:politics": ("administration", "elections")}.get(name, ())
+        return markets.brief_text(s.get("markets"), wanted)
     if name == "eos" and s["eos"]:
         rows = [f"  - EO {e['number'] or ''} ({e['date']}): {e['title']}" for e in s["eos"][:6]]
         return "Federal Register — latest executive orders:\n" + "\n".join(rows)
@@ -110,11 +115,12 @@ def for_advisor(a: Advisor, s: dict) -> str:
     blocks = [_feed_text(f, s) for f in a.feeds] + [_desk_text(d, s) for d in a.desks]
     if "white-house" not in a.desks:
         blocks.append(_desk_text("white-house", s))
+    blocks.append(markets.office_text((s.get("office_markets") or {}).get(a.id)))
     return "\n\n".join(b for b in blocks if b) or "No live data for this portfolio right now."
 
 
 def full(s: dict) -> str:
     blocks = [_feed_text(f, s) for f in ("nws", "storms", "fires", "fema", "quakes", "debt", "deficit", "yields",
-                                          "labor", "cyber", "swpc", "eos", "congress")]
+                                          "labor", "cyber", "swpc", "eos", "congress", "markets")]
     blocks += [_desk_text(d, s) for d in sources.DESKS]
     return "\n\n".join(b for b in blocks if b)

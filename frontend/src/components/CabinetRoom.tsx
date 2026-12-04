@@ -5,6 +5,8 @@
  * arc is drawn from each official to the colleague they are answering.
  */
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { useVoice } from './audio/engine'
+import { VoiceRing } from './audio/room'
 import { Avatar, cx } from './ui'
 
 export type SeatState = 'empty' | 'idle' | 'waiting' | 'speaking' | 'done' | 'error'
@@ -77,6 +79,9 @@ export function CabinetRoom({
   }, [seats, size])
 
   const seat = Math.max(38, Math.min(56, size.w / 19, size.h / 7))
+  // Whoever is being heard aloud right now (Hear the room).
+  const heard = useVoice()
+  const voiceOf = heard.group?.startsWith('council:') && heard.current ? heard.current.speaker : null
 
   return (
     <div ref={box} className={cx('relative overflow-hidden bg-[#2a2420] select-none', className)}>
@@ -113,7 +118,7 @@ export function CabinetRoom({
 
       {/* The table's head and foot */}
       <Seat x={pos.president.x} y={pos.president.y} size={seat * 1.25} id="president" color="#c8102e" label="The President" state={president} onClick={undefined} />
-      <Seat x={pos.cos.x} y={pos.cos.y} size={seat * 1.1} id="cos" color="#e8e3d8" label="Whitaker · CoS" state={chief} onClick={undefined} />
+      <Seat x={pos.cos.x} y={pos.cos.y} size={seat * 1.1} id="cos" color="#e8e3d8" label="Whitaker · CoS" state={voiceOf === 'cos' ? 'speaking' : chief} voice={voiceOf === 'cos'} onClick={undefined} />
 
       {seats.map((s) => (
         <Seat
@@ -125,7 +130,8 @@ export function CabinetRoom({
           color={s.color}
           label={s.person ?? s.short}
           title={s.name}
-          state={s.state}
+          state={voiceOf === s.id ? 'speaking' : s.state}
+          voice={voiceOf === s.id}
           stance={s.stance}
           confidence={s.confidence}
           onClick={onSelect ? () => onSelect(s.id) : undefined}
@@ -147,7 +153,9 @@ function Seat({
   stance,
   confidence,
   onClick,
+  voice,
 }: {
+  voice?: boolean
   x: number
   y: number
   size: number
@@ -184,6 +192,11 @@ function Seat({
       >
         <Avatar id={id} color={color} size={size} />
       </span>
+      {voice && (
+        <span className="pointer-events-none absolute top-0 left-1/2 -translate-x-1/2" style={{ width: size, height: size }}>
+          <VoiceRing size={size} color={color} />
+        </span>
+      )}
       <span
         className="mt-1.5 rounded-full bg-white/95 px-2 py-0.5 text-[10.5px] leading-tight font-[560] whitespace-nowrap text-[#1b1b1b]"
         style={{ opacity: quiet ? 0.7 : 1 }}

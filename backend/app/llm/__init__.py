@@ -2,7 +2,7 @@
 care which model is underneath.
 
 LLM_PROVIDER
-  auto          (default) local Claude; if its plan is out of quota, local Codex
+  auto          (default) Claude Code CLI; if it is out of quota or signed out, Codex CLI
   claude-local  only the Claude Code CLI
   codex-local   only the Codex CLI (ChatGPT plan)
   gemini        Gemini API (needs GEMINI_API_KEY)
@@ -15,21 +15,23 @@ from collections.abc import AsyncIterator
 from functools import lru_cache
 
 from ..config import settings
-from .base import LLMError, LLMProvider
+from .base import LLMError, LLMProvider, Tier
 
-_QUOTA_WORDS = ("limit", "quota", "rate", "usage", "credit", "resets")
+_QUOTA_WORDS = ("limit", "quota", "rate", "usage", "credit", "resets", "log", "auth", "not found",
+                "invalid", "expired", "401", "403")
 
 
 class FallbackProvider(LLMProvider):
-    """Claude first. The moment Claude reports it is out of quota, every call for
-    the next hour goes to Codex — and the call that hit the wall is retried there,
-    so nothing the user asked for is lost."""
+    """Claude first. The moment Claude reports it is out of quota (or cannot sign in),
+    every call for the next hour goes to Codex — and the call that hit the wall is
+    retried there, so nothing the President asked for is lost."""
 
     name = "auto"
 
     def __init__(self, primary: LLMProvider, backup: LLMProvider) -> None:
         self.primary, self.backup = primary, backup
         self._benched_until = 0.0
+        self.bench_reason: str | None = None
 
     @property
     def active(self) -> LLMProvider:
@@ -43,11 +45,22 @@ class FallbackProvider(LLMProvider):
     def engine(self) -> str:
         return self.active.name
 
-    async def stream(self, system: str, prompt: str, *, fast: bool = False) -> AsyncIterator[str]:
+    def describe(self) -> dict:
+        info = self.active.describe()
+        if self.active is self.backup:
+            info["benched"] = {"engine": self.primary.name, "reason": self.bench_reason,
+                               "minutes": round((self._benched_until - time.monotonic()) / 60)}
+        info["fallback"] = self.backup.name
+        return info
+
+    def unbench(self) -> None:
+        self._benched_until, self.bench_reason = 0.0, None
+
+    async def stream(self, system: str, prompt: str, *, tier: Tier = "standard") -> AsyncIterator[str]:
         if self.active is self.primary:
             started = False
             try:
-                async for delta in self.primary.stream(system, prompt, fast=fast):
+                async for delta in self.primary.stream(system, prompt, tier=tier):
                     started = True
                     yield delta
                 return
@@ -56,9 +69,10 @@ class FallbackProvider(LLMProvider):
                     raise
                 # Out of quota or signed out: bench Claude for an hour. Anything else: just
                 # retry this one call on the backup.
-                if any(w in str(exc).lower() for w in _QUOTA_WORDS + ("log", "auth")):
+                if any(w in str(exc).lower() for w in _QUOTA_WORDS):
                     self._benched_until = time.monotonic() + 3600
-        async for delta in self.backup.stream(system, prompt, fast=fast):
+                    self.bench_reason = str(exc)[:200]
+        async for delta in self.backup.stream(system, prompt, tier=tier):
             yield delta
 
 
@@ -82,4 +96,4 @@ def engine_name(p: LLMProvider) -> str:
     return getattr(p, "engine", p.name)
 
 
-__all__ = ["LLMError", "LLMProvider", "engine_name", "get_provider"]
+__all__ = ["LLMError", "LLMProvider", "Tier", "engine_name", "get_provider"]

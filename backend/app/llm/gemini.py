@@ -11,7 +11,7 @@ from collections.abc import AsyncIterator
 import httpx
 
 from ..config import settings
-from .base import LLMError, LLMProvider
+from .base import LLMError, LLMProvider, Tier
 
 _URL = "https://generativelanguage.googleapis.com/v1beta/models/{model}:streamGenerateContent"
 
@@ -24,7 +24,7 @@ class GeminiProvider(LLMProvider):
             raise LLMError("LLM_PROVIDER=gemini needs GEMINI_API_KEY")
         self.model = settings.gemini_model
 
-    async def stream(self, system: str, prompt: str, *, fast: bool = False) -> AsyncIterator[str]:
+    async def stream(self, system: str, prompt: str, *, tier: Tier = "standard") -> AsyncIterator[str]:
         body = {
             "systemInstruction": {"parts": [{"text": system}]},
             "contents": [{"role": "user", "parts": [{"text": prompt}]}],

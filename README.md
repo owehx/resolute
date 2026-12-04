@@ -57,9 +57,21 @@ Communications Director — and the **Chief of Staff** who orchestrates them.
 
 Each feed is cached with a TTL and serves its last good value if the source goes down.
 
+## New in 0.2
+
+| | |
+|---|---|
+| **Voice aide** | OpenAI Realtime (`gpt-realtime-2.1`) over WebRTC, on every page. Talk or type; it navigates, opens offices, reads live data and markets, convenes the council, records decisions, runs war games. |
+| **Earth** | WebGL globe lit by the real sun: USGS quakes worldwide, NASA EONET events, hurricanes, headline hotspots with arcs from Washington, the ISS on its live orbit. |
+| **Markets** | Polymarket: the 2026 midterms scored race by race against election-morning odds, the 2028 field, a watch board, and each office's own markets (fed into every advisor's briefing). |
+| **War game** | A crisis played turn by turn: the World (an AI game master) moves adversaries, markets and approval; a graded after-action report at the end. |
+| **Decision log** | Every council session saved (SQLite, `var/resolute.db`): reopen, follow up with context, record the President's call, draft the announcement. |
+
 ## The reasoning engine
 
-No API keys live in this project. The backend drives the AI CLIs already signed in on the machine:
+Secrets live only in `backend/.env` (git-ignored; see `backend/.env.example`). `CLAUDE_CODE_OAUTH_TOKEN` (from
+`claude setup-token`) powers the council through the Claude Code CLI; `OPENAI_API_KEY` powers the voice aide.
+The backend drives:
 
 - **Claude** through the local Claude Code CLI (`claude -p`, token streaming) — the default.
 - **GPT** through the local Codex CLI on a ChatGPT plan — automatic fallback the moment Claude is out of quota.

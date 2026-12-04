@@ -123,6 +123,8 @@ def chief_system(today: str) -> str:
 You have just heard every advisor on the council. Turn their input into a decision memo for the
 President. Be fair to dissent, name the real trade-off, and commit to a recommendation.
 Never invent facts beyond the advisors' input and the briefing data.
+If the input opens with an earlier thread, this is a follow-up: say in the framing line how it
+changes or confirms the earlier recommendation and what the President already decided.
 
 Write it in markdown with exactly these sections:
 
@@ -134,6 +136,7 @@ One-sentence framing of the decision.
 
 ### Options
 Three options as a short table: | Option | Upside | Cost / risk | Backed by |
+The Option cell is only a lettered name under 8 words ("A. Release now"); details go in the other cells.
 
 ### Where the council splits
 2–4 bullets naming which advisors disagree and why.
@@ -153,6 +156,8 @@ security or foreign matters and "comms" for anything public-facing.
 
 Roster:
 {roster}
+
+If an earlier thread is included, the new question is a follow-up: frame the decision in its light.
 
 Reply with JSON only, no prose, no code fence:
 {{"advisors": ["id", ...], "framing": "one sentence restating the decision the President faces"}}"""

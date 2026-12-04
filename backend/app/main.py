@@ -1,13 +1,30 @@
 """Resolute API.
 
-  GET  /api/health              provider + model in use
-  GET  /api/advisors            the council roster
-  GET  /api/situation           every live feed, shaped for the Situation Room
-  GET  /api/news/{desk}         headlines for one desk
-  GET  /api/state/{abbr}        everything the feeds know about one state
-  POST /api/council             convene the council            (server-sent events)
-  POST /api/advisors/{id}/chat  a private conversation with one advisor (server-sent events)
-  POST /api/brief               write the President's Daily Brief (server-sent events)
+  GET    /api/health                   the reasoning engine: provider, models, auth, status
+  POST   /api/engine/test              one tiny call to prove the engine answers
+  GET    /api/advisors                 the council roster
+  GET    /api/situation                every live feed, shaped for the Situation Room
+  GET    /api/world                    the Earth view: global quakes, NASA EONET, storms, ISS, news
+  GET    /api/world/iss                the space station now, and its ground track
+  GET    /api/markets                  Polymarket: the board a President should watch
+  GET    /api/markets/midterms         the 2026 midterms, scored against the markets
+  GET    /api/markets/history          price history for one outcome
+  GET    /api/news/{desk}              headlines for one desk
+  GET    /api/state/{abbr}             everything the feeds know about one state
+  POST   /api/council                  convene the council, or follow one up   (SSE)
+  GET    /api/sessions                 the decision log
+  GET    /api/sessions/{id}            one session in full, with the thread it belongs to
+  POST   /api/sessions/{id}/decision   record the President's decision
+  DELETE /api/sessions/{id}/decision   take it back
+  DELETE /api/sessions/{id}             strike a session from the log
+  POST   /api/advisors/{id}/chat       a private conversation with one advisor (SSE)
+  GET    /api/offices/{id}             an office and its desk of tools
+  POST   /api/offices/{id}/run         run one tool                            (SSE)
+  GET    /api/offices/{id}/documents   documents the office has produced
+  DELETE /api/documents/{id}           discard one
+  POST   /api/post-check               five offices review a draft post        (SSE)
+  GET    /api/brief/today              today's Daily Brief, if written
+  POST   /api/brief                    today's Daily Brief (kept; fresh=true rewrites) (SSE)
 """
 
 from __future__ import annotations
@@ -15,36 +32,54 @@ from __future__ import annotations
 import asyncio
 import json
 import logging
+import time
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from typing import Literal
 
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.responses import FileResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
+from . import store
 from .agents import council, offices
 from .agents.roster import ADVISORS, BY_ID, CHIEF_OF_STAFF
 from .config import settings
-from .data import sources
+from .data import markets, sources, world
 from .data.states import STATES
-from .llm import engine_name, get_provider
+from .llm import LLMError, engine_name, get_provider
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(name)s %(message)s")
 
 
 @asynccontextmanager
 async def lifespan(_: FastAPI):
-    # Warm the caches so the first page load is instant.
+    # Warm the caches so the first page load is instant, and prove the engine answers
+    # (one tiny call) so the sidebar turns green before anyone asks the council anything.
     asyncio.create_task(situation())
+    asyncio.create_task(_warm_engine())
+    for warm in (markets.opinion(), markets.board(), markets.midterms(), markets.field_2028(), markets.all_offices(),
+                 world.world_quakes(), world.eonet(), world.iss_track()):
+        asyncio.create_task(warm)
     yield
     await sources.client().aclose()
 
 
-app = FastAPI(title="Resolute", version="0.1.0", lifespan=lifespan)
+async def _warm_engine() -> None:
+    try:
+        await asyncio.wait_for(
+            get_provider().complete("Reply with exactly: READY", "Status?", tier="fast"), 90)
+    except (LLMError, TimeoutError) as exc:  # the sidebar shows the error; the app still serves
+        logging.getLogger("resolute").warning("engine self-test failed: %s", exc)
+
+
+app = FastAPI(title="Resolute", version="0.2.0", lifespan=lifespan)
 app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_methods=["*"], allow_headers=["*"])
+# Compress JSON (city models, market histories); streams (text/event-stream) are left alone.
+app.add_middleware(GZipMiddleware, minimum_size=2048)
 
 
 def sse(events: AsyncIterator[dict]) -> StreamingResponse:
@@ -59,7 +94,24 @@ def sse(events: AsyncIterator[dict]) -> StreamingResponse:
 @app.get("/api/health")
 async def health() -> dict:
     p = get_provider()
-    return {"ok": True, "provider": engine_name(p), "model": p.model}
+    return {"ok": True, "provider": engine_name(p), "model": p.model, "engine": p.describe(),
+            "record": store.counts()}
+
+
+@app.post("/api/engine/test")
+async def engine_test() -> dict:
+    p = get_provider()
+    if hasattr(p, "unbench"):
+        p.unbench()  # the President asked to try again: give Claude another chance
+    started = time.monotonic()
+    try:
+        reply = await asyncio.wait_for(
+            p.complete("You are a system check. Reply with exactly the word READY.", "Status?", tier="fast"), 90)
+        return {"ok": "READY" in reply.upper(), "reply": reply.strip()[:80], "provider": engine_name(p),
+                "seconds": round(time.monotonic() - started, 1), "engine": p.describe()}
+    except (TimeoutError, LLMError) as exc:
+        return {"ok": False, "error": str(exc)[:400] or "timed out", "provider": engine_name(p),
+                "seconds": round(time.monotonic() - started, 1), "engine": p.describe()}
 
 
 @app.get("/api/advisors")
@@ -97,6 +149,74 @@ async def situation() -> dict:
     }
 
 
+@app.get("/api/world")
+async def world_view() -> dict:
+    """Everything the Earth view draws: quakes, NASA events, storms, fires, the ISS, headlines."""
+    quakes, events, storms, fires, station, track, headlines = await asyncio.gather(
+        world.world_quakes(), world.eonet(), sources.storms(), sources.wildfires(), world.iss(),
+        world.iss_track(), sources.all_news(8))
+    return {"quakes": quakes, "events": events, "storms": storms,
+            "fires": {**fires, "items": fires["items"][:60]},
+            "iss": {"now": station, "track": track}, "news": headlines}
+
+
+@app.get("/api/world/iss")
+async def iss_now() -> dict:
+    station, track = await asyncio.gather(world.iss(), world.iss_track())
+    return {"now": station, "track": track}
+
+
+@app.get("/api/markets")
+async def markets_board() -> dict:
+    """A curated board of Polymarket markets a President should watch."""
+    return await markets.board()
+
+
+@app.get("/api/markets/midterms")
+async def markets_midterms() -> dict:
+    """The 2026 midterms, scored: the markets on election morning against the results."""
+    data = await markets.midterms()
+    if not data:
+        raise HTTPException(503, "Polymarket is not answering right now")
+    return data
+
+
+@app.get("/api/markets/2028")
+async def markets_2028() -> dict:
+    """Every 2028 contender: odds of the nomination against odds of the presidency."""
+    return await markets.field_2028()
+
+
+@app.get("/api/markets/office/{aid}")
+async def markets_office(aid: str) -> dict:
+    if aid not in BY_ID:
+        raise HTTPException(404, "unknown office")
+    return {"office": aid, "events": await markets.for_office(aid)}
+
+
+@app.get("/api/opinion")
+async def public_opinion() -> dict:
+    """Public opinion, live: the President's approval as priced on Polymarket and Kalshi."""
+    return await markets.opinion()
+
+
+@app.get("/api/opinion/history")
+async def public_opinion_history() -> dict:
+    """Approval over time: weekly settled RCP values on both exchanges, and this week's live implied line."""
+    return await markets.opinion_history()
+
+
+@app.get("/api/markets/search")
+async def markets_search(q: str) -> dict:
+    """Find live Polymarket markets on any topic (for the voice aide and the search box)."""
+    return {"q": q, "events": await markets.search(q)}
+
+
+@app.get("/api/markets/history")
+async def markets_history(token: str, interval: Literal["1d", "1w", "1m", "3m", "max"] = "1m") -> dict:
+    return {"token": token, "interval": interval, "history": await markets.history(token, interval)}
+
+
 @app.get("/api/news/{desk}")
 async def news(desk: str) -> dict:
     if desk not in sources.DESKS:
@@ -125,11 +245,53 @@ class CouncilRequest(BaseModel):
     question: str = Field(min_length=3, max_length=2000)
     advisors: list[str] | None = None
     debate: bool = True
+    parent_id: str | None = None
 
 
 @app.post("/api/council")
 async def convene(req: CouncilRequest) -> StreamingResponse:
-    return sse(council.convene(req.question.strip(), req.advisors, req.debate))
+    return sse(council.convene(req.question.strip(), req.advisors, req.debate, req.parent_id))
+
+
+@app.get("/api/sessions")
+async def sessions() -> dict:
+    return {"sessions": store.list_sessions()}
+
+
+@app.get("/api/sessions/{sid}")
+async def session(sid: str) -> dict:
+    s = store.get_session(sid)
+    if not s:
+        raise HTTPException(404, "unknown session")
+    chain = store.thread(sid)
+    followups = [x["id"] for x in store.list_sessions() if x.get("parent_id") == sid]
+    return {"session": s, "thread": [{"id": x["id"], "question": x["question"], "created_at": x["created_at"],
+                                      "decision": x.get("decision")} for x in chain],
+            "followups": followups}
+
+
+class Decision(BaseModel):
+    choice: str = Field(min_length=1, max_length=400)
+    note: str = Field(default="", max_length=2000)
+
+
+@app.post("/api/sessions/{sid}/decision")
+async def decide(sid: str, d: Decision) -> dict:
+    if not store.get_session(sid):
+        raise HTTPException(404, "unknown session")
+    return {"session": store.decide(sid, d.choice.strip(), d.note.strip())}
+
+
+@app.delete("/api/sessions/{sid}/decision")
+async def undecide(sid: str) -> dict:
+    store.undecide(sid)
+    return {"ok": True}
+
+
+@app.delete("/api/sessions/{sid}")
+async def strike(sid: str) -> dict:
+    store.delete_session(sid)
+    return {"ok": True}
 
 
 class ChatMessage(BaseModel):
@@ -160,6 +322,19 @@ class ToolRequest(BaseModel):
     input: str = Field(default="", max_length=3000)
 
 
+@app.get("/api/offices/{aid}/documents")
+async def documents(aid: str) -> dict:
+    if aid not in BY_ID:
+        raise HTTPException(404, "unknown office")
+    return {"documents": store.list_documents(aid)}
+
+
+@app.delete("/api/documents/{did}")
+async def discard(did: str) -> dict:
+    store.delete_document(did)
+    return {"ok": True}
+
+
 @app.post("/api/offices/{aid}/run")
 async def run_tool(aid: str, req: ToolRequest) -> StreamingResponse:
     if aid not in offices.OFFICE_TOOLS or req.tool not in {t.id for t in offices.OFFICE_TOOLS[aid]}:
@@ -176,9 +351,39 @@ async def post_check(req: PostCheck) -> StreamingResponse:
     return sse(offices.post_check(req.draft.strip(), council._today()))
 
 
+@app.get("/api/brief/today")
+async def brief_today() -> dict:
+    """Today's brief if it has been written, without writing one."""
+    return {"day": council._day_key(), "brief": store.get_brief(council._day_key())}
+
+
+class BriefRequest(BaseModel):
+    fresh: bool = False
+
+
 @app.post("/api/brief")
-async def brief() -> StreamingResponse:
-    return sse(council.daily_brief())
+async def brief(req: BriefRequest | None = None) -> StreamingResponse:
+    return sse(council.daily_brief(fresh=bool(req and req.fresh)))
+
+
+# ── Routers (before the SPA catch-all below, or it would swallow them) ───────
+from .api_audio import router as audio_router
+from .api_city import router as city_router
+from .api_orders import router as orders_router
+from .api_redphone import router as redphone_router
+from .api_roundtable import router as roundtable_router
+from .api_space import router as space_router
+from .api_voice import router as voice_router
+from .api_wargame import router as wargame_router
+
+app.include_router(wargame_router)
+app.include_router(voice_router)
+app.include_router(city_router)
+app.include_router(audio_router)
+app.include_router(orders_router)
+app.include_router(redphone_router)
+app.include_router(roundtable_router)
+app.include_router(space_router)
 
 
 # ── The built frontend, served from the same origin ──────────────────────────

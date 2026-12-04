@@ -243,3 +243,94 @@ export function surname(person: string) {
 export function go(hash: string) {
   window.location.hash = hash
 }
+
+/* ── The reasoning engine ─────────────────────────────────────────────────── */
+
+export type Engine = {
+  engine: string
+  model: string
+  auth?: 'token' | 'cli-login'
+  tiers?: Record<'fast' | 'standard' | 'deep', string>
+  models_seen?: string[]
+  calls?: number
+  last_ok?: number | null
+  last_error?: string | null
+  fallback?: string
+  benched?: { engine: string; reason: string | null; minutes: number }
+}
+
+export type Health = {
+  provider: string
+  model: string
+  engine?: Engine
+  record?: { sessions: number; briefs: number; documents: number; decided: number }
+}
+
+export const ENGINE_LABEL: Record<string, string> = {
+  'claude-local': 'Claude',
+  'codex-local': 'GPT via Codex',
+  gemini: 'Gemini',
+}
+
+/** "claude-opus-5-5" → "Opus 5.5" */
+export function modelLabel(id: string): string {
+  const m = id.match(/claude-(\w+)-(\d+)(?:-(\d+))?/)
+  if (!m) return id
+  return `${m[1].charAt(0).toUpperCase()}${m[1].slice(1)} ${m[2]}${m[3] ? `.${m[3]}` : ''}`
+}
+
+/* ── The record ───────────────────────────────────────────────────────────── */
+
+export type Decision = { choice: string; note: string; at: number }
+
+export type SavedSession = {
+  id: string
+  created_at: number
+  parent_id: string | null
+  question: string
+  framing: string | null
+  advisors: string[]
+  positions?: Record<string, { stance: string | null; confidence: number | null; text: string }>
+  exchanges?: { from: string; to: string | null; text: string }[]
+  memo: string
+  options: string[]
+  tally: Record<string, number>
+  confidence: number | null
+  seconds: number | null
+  engine: string | null
+  decision: Decision | null
+}
+
+export type ThreadLink = { id: string; question: string; created_at: number; decision: Decision | null }
+
+export type SavedDocument = {
+  id: string
+  created_at: number
+  office: string
+  tool: string
+  input: string
+  kind: string
+  data: any
+}
+
+export async function send<T>(path: string, method: 'POST' | 'DELETE', body?: unknown): Promise<T> {
+  const res = await fetch(path, {
+    method,
+    headers: body ? { 'Content-Type': 'application/json' } : undefined,
+    body: body ? JSON.stringify(body) : undefined,
+  })
+  if (!res.ok) throw new Error(`${res.status} ${path}`)
+  return res.json() as Promise<T>
+}
+
+export function when(epochSeconds: number): string {
+  const d = new Date(epochSeconds * 1000)
+  const today = new Date()
+  const sameDay = d.toDateString() === today.toDateString()
+  const time = d.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })
+  if (sameDay) return `Today, ${time}`
+  const y = new Date(today)
+  y.setDate(today.getDate() - 1)
+  if (d.toDateString() === y.toDateString()) return `Yesterday, ${time}`
+  return `${d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}, ${time}`
+}

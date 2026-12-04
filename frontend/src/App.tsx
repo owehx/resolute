@@ -1,28 +1,50 @@
-import { FileText, LayoutGrid, Map, RefreshCw, Send, Users } from 'lucide-react'
+import { Building2, ChartNoAxesCombined, FileText, Gavel, Globe2, LayoutGrid, Map, MessagesSquare, Phone, RefreshCw, ScrollText, Send, Swords, Users } from 'lucide-react'
 import { useCallback, useEffect, useState } from 'react'
+import { Boundary } from './components/Boundary'
 import { Avatar, cx } from './components/ui'
-import { getJSON, timeAgo, type Advisor, type Situation } from './lib/api'
+import { getJSON, timeAgo, type Advisor, type Health, type Situation } from './lib/api'
+import { publish } from './lib/commands'
+import { VoiceAgent } from './voice/VoiceAgent'
 import { Advisors } from './views/Advisors'
+import { CityLab } from './views/CityLab'
 import { Council } from './views/Council'
 import { DailyBrief } from './views/DailyBrief'
+import { Decisions } from './views/Decisions'
+import { Earth } from './views/Earth'
+import { Markets } from './views/Markets'
+import { WarGame } from './views/WarGame'
 import { Office } from './views/Office'
+import { OrderStudio } from './views/OrderStudio'
+import { RedPhone } from './views/RedPhone'
+import { Roundtable } from './views/Roundtable'
 import { PostCheck } from './views/PostCheck'
 import { SituationRoom } from './views/SituationRoom'
 
-type View = 'situation' | 'council' | 'brief' | 'post' | 'advisors' | 'office'
+type View = 'situation' | 'earth' | 'markets' | 'city' | 'council' | 'roundtable' | 'redphone' | 'orders' | 'wargame' | 'decisions' | 'brief' | 'post' | 'advisors' | 'office'
 
 const NAV: { id: Exclude<View, 'office'>; label: string; icon: typeof Map; title: string; sub: string }[] = [
-  { id: 'situation', label: 'Situation Room', icon: Map, title: 'Situation Room', sub: 'Live federal data across the country' },
-  { id: 'council', label: 'Council', icon: Users, title: 'Council Chamber', sub: 'Put a decision to the Cabinet — they argue it out, you get a memo' },
-  { id: 'brief', label: 'Daily Brief', icon: FileText, title: "President's Daily Brief", sub: 'Written from this morning’s feeds' },
-  { id: 'post', label: 'Before you post', icon: Send, title: 'Before you post', sub: 'Five offices check it before the world sees it' },
-  { id: 'advisors', label: 'Offices', icon: LayoutGrid, title: 'The Cabinet', sub: 'Thirteen offices, each with its own desk' },
+  { id: 'situation', label: 'Situation Room', icon: Map, title: 'Situation Room', sub: 'Live federal data' },
+  { id: 'earth', label: 'Earth', icon: Globe2, title: 'Earth', sub: 'The planet, live' },
+  { id: 'markets', label: 'Public opinion', icon: ChartNoAxesCombined, title: 'Public opinion', sub: 'Live, from the markets' },
+  { id: 'city', label: 'City Lab', icon: Building2, title: 'City Lab', sub: 'Real cities in 3D' },
+  { id: 'council', label: 'Council', icon: Users, title: 'Council Chamber', sub: 'Ask. Debate. Decide.' },
+  { id: 'roundtable', label: 'Roundtable', icon: MessagesSquare, title: 'Roundtable', sub: 'The council, talking it out' },
+  { id: 'redphone', label: 'Red Phone', icon: Phone, title: 'The Red Phone', sub: 'Call a foreign leader' },
+  { id: 'orders', label: 'Order Studio', icon: ScrollText, title: 'Order Studio', sub: 'Draft, test, sign' },
+  { id: 'wargame', label: 'War game', icon: Swords, title: 'War game', sub: 'Play a crisis forward' },
+  { id: 'decisions', label: 'Decisions', icon: Gavel, title: 'Decision log', sub: 'Every call you made' },
+  { id: 'brief', label: 'Daily Brief', icon: FileText, title: "President's Daily Brief", sub: 'From this morning’s feeds' },
+  { id: 'post', label: 'Before you post', icon: Send, title: 'Before you post', sub: 'Five offices check it first' },
+  { id: 'advisors', label: 'Offices', icon: LayoutGrid, title: 'The Cabinet', sub: 'Thirteen offices' },
 ]
 
-function fromHash(): { view: View; office: string | null } {
+type Route = { view: View; office: string | null; session: string | null }
+
+function fromHash(): Route {
   const h = window.location.hash.slice(1)
-  if (h.startsWith('office/')) return { view: 'office', office: h.slice(7) }
-  return { view: NAV.some((n) => n.id === h) ? (h as View) : 'situation', office: null }
+  if (h.startsWith('office/')) return { view: 'office', office: h.slice(7), session: null }
+  if (h.startsWith('council/')) return { view: 'council', office: null, session: h.slice(8) }
+  return { view: NAV.some((n) => n.id === h) ? (h as View) : 'situation', office: null, session: null }
 }
 
 export default function App() {
@@ -31,10 +53,16 @@ export default function App() {
   const [updated, setUpdated] = useState<string | null>(null)
   const [refreshing, setRefreshing] = useState(false)
   const [roster, setRoster] = useState<{ advisors: Advisor[]; chief: Advisor | null }>({ advisors: [], chief: null })
-  const [health, setHealth] = useState<{ provider: string; model: string } | null>(null)
+  const [health, setHealth] = useState<Health | null>(null)
+  const [record, setRecord] = useState(0)
   const [seed, setSeed] = useState<string | null>(null)
   const [, tick] = useState(0)
   const view = route.view
+
+  // Tell the voice aide what is on screen.
+  useEffect(() => {
+    publish({ page: route.view === 'advisors' ? 'offices' : route.view, office: route.office })
+  }, [route.view, route.office])
 
   const load = useCallback(async () => {
     setRefreshing(true)
@@ -49,11 +77,13 @@ export default function App() {
   useEffect(() => {
     load()
     getJSON<{ advisors: Advisor[]; chief: Advisor }>('/api/advisors').then(setRoster)
-    getJSON<{ provider: string; model: string }>('/api/health').then(setHealth).catch(() => {})
+    getJSON<Health>('/api/health').then(setHealth).catch(() => {})
+    // The server proves the engine with one tiny call at startup; pick that result up early.
+    const early = setTimeout(() => getJSON<Health>('/api/health').then(setHealth).catch(() => {}), 7000)
     const poll = setInterval(load, 5 * 60_000)
     const clock = setInterval(() => {
       tick((t) => t + 1)
-      getJSON<{ provider: string; model: string }>('/api/health').then(setHealth).catch(() => {})
+      getJSON<Health>('/api/health').then(setHealth).catch(() => {})
     }, 30_000)
     const onHash = () => {
       const r = fromHash()
@@ -68,6 +98,7 @@ export default function App() {
     }
     window.addEventListener('hashchange', onHash)
     return () => {
+      clearTimeout(early)
       clearInterval(poll)
       clearInterval(clock)
       window.removeEventListener('hashchange', onHash)
@@ -76,6 +107,11 @@ export default function App() {
 
   const go = (hash: string) => {
     window.location.hash = hash
+  }
+
+  const recordChanged = () => {
+    setRecord((n) => n + 1)
+    getJSON<Health>('/api/health').then(setHealth).catch(() => {})
   }
 
   const ask = (q: string) => {
@@ -117,7 +153,12 @@ export default function App() {
               )}
             >
               <n.icon size={16} strokeWidth={1.75} />
-              {n.label}
+              <span className="flex-1 text-left">{n.label}</span>
+              {n.id === 'decisions' && health?.record && health.record.sessions - health.record.decided > 0 && (
+                <span className="rounded-full bg-warn-soft px-1.5 text-[11px] font-[540] text-warn tnum" title="Awaiting your decision">
+                  {health.record!.sessions - health.record!.decided}
+                </span>
+              )}
             </button>
           ))}
         </nav>
@@ -142,19 +183,6 @@ export default function App() {
           ))}
         </div>
 
-        <div className="mt-3 rounded-2xl bg-[#e7e7e9] px-3.5 py-3">
-          <div className="text-[12px] font-[500]">Reasoning engine</div>
-          <div className="mt-0.5 text-[12px] text-ink-2">
-            {health
-              ? health.provider === 'claude-local'
-                ? `Claude (local) · ${health.model}`
-                : health.provider === 'codex-local'
-                  ? 'GPT via Codex (local)'
-                  : `Gemini · ${health.model}`
-              : 'Connecting…'}
-          </div>
-          <div className="text-[11.5px] text-ink-3">Claude first, Codex if Claude is out</div>
-        </div>
       </aside>
 
       {/* Main panel */}
@@ -194,30 +222,62 @@ export default function App() {
           </header>
           <div
             data-scroll
-            className={cx('min-h-0 flex-1 px-6 pb-6', view === 'council' ? 'overflow-hidden' : 'scroll-thin overflow-y-auto')}
+            className={cx('min-h-0 flex-1 px-6 pb-6', view === 'council' || view === 'roundtable' || view === 'earth' ? 'overflow-hidden' : 'scroll-thin overflow-y-auto')}
           >
             {/* Views stay mounted so their 3D scenes and running work survive navigation. */}
             <div className={cx('h-full', view !== 'situation' && 'hidden')}>
-              <SituationRoom data={data} onAsk={ask} />
+              <Boundary name="Situation Room"><SituationRoom data={data} onAsk={ask} /></Boundary>
+            </div>
+            <div className={cx('h-full', view !== 'earth' && 'hidden')}>
+              <Boundary name="Earth"><Earth active={view === 'earth'} /></Boundary>
+            </div>
+            <div className={cx(view !== 'markets' && 'hidden')}>
+              <Boundary name="Markets"><Markets active={view === 'markets'} /></Boundary>
+            </div>
+            <div className={cx('h-full', view !== 'city' && 'hidden')}>
+              <Boundary name="City Lab"><CityLab active={view === 'city'} /></Boundary>
             </div>
             <div className={cx('h-full', view !== 'council' && 'hidden')}>
-              <Council advisors={roster.advisors} seed={seed} onSeedUsed={() => setSeed(null)} active={view === 'council'} />
+              <Boundary name="Council"><Council
+                advisors={roster.advisors}
+                seed={seed}
+                onSeedUsed={() => setSeed(null)}
+                openId={route.session}
+                onRecordChanged={recordChanged}
+                active={view === 'council'}
+              /></Boundary>
+            </div>
+            <div className={cx('h-full', view !== 'roundtable' && 'hidden')}>
+              <Boundary name="Roundtable"><Roundtable advisors={roster.advisors} active={view === 'roundtable'} /></Boundary>
+            </div>
+            <div className={cx('h-full', view !== 'redphone' && 'hidden')}>
+              <Boundary name="Red Phone"><RedPhone active={view === 'redphone'} /></Boundary>
+            </div>
+            <div className={cx(view !== 'orders' && 'hidden')}>
+              <Boundary name="Order Studio"><OrderStudio active={view === 'orders'} /></Boundary>
+            </div>
+            <div className={cx(view !== 'wargame' && 'hidden')}>
+              <Boundary name="War game"><WarGame advisors={roster.advisors} active={view === 'wargame'} /></Boundary>
+            </div>
+            <div className={cx(view !== 'decisions' && 'hidden')}>
+              <Boundary name="Decisions"><Decisions advisors={roster.advisors} active={view === 'decisions'} version={record} onChanged={recordChanged} /></Boundary>
             </div>
             <div className={cx(view !== 'brief' && 'hidden')}>
-              <DailyBrief active={view === 'brief'} />
+              <Boundary name="Daily Brief"><DailyBrief active={view === 'brief'} onRecordChanged={recordChanged} /></Boundary>
             </div>
             <div className={cx(view !== 'post' && 'hidden')}>
-              <PostCheck advisors={roster.advisors} active={view === 'post'} />
+              <Boundary name="Before you post"><PostCheck advisors={roster.advisors} active={view === 'post'} /></Boundary>
             </div>
             <div className={cx(view !== 'advisors' && 'hidden')}>
-              <Advisors advisors={roster.advisors} chief={roster.chief} desks={data?.desks ?? {}} />
+              <Boundary name="Offices"><Advisors advisors={roster.advisors} chief={roster.chief} desks={data?.desks ?? {}} /></Boundary>
             </div>
             {view === 'office' && route.office && (
-              <Office id={route.office} advisors={roster.advisors} data={data} onPost={toPost} />
+              <Boundary name="Office"><Office id={route.office} advisors={roster.advisors} data={data} onPost={toPost} /></Boundary>
             )}
           </div>
         </div>
       </main>
+      <VoiceAgent />
     </div>
   )
 }

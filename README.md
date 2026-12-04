@@ -88,6 +88,18 @@ The backend drives:
 
 Needs Python 3.12 via [uv](https://docs.astral.sh/uv/), Node 20+, and a signed-in `claude` or `codex` CLI.
 
+### Setup, step by step
+
+1. Clone: `git clone https://github.com/owehx/resolute.git && cd resolute`
+2. Install the tools: [uv](https://docs.astral.sh/uv/getting-started/installation/) and Node 20+.
+3. Give it a reasoning engine. Either sign in to the Claude Code CLI (`claude`) or the Codex CLI (`codex`), or copy
+   `backend/.env.example` to `backend/.env` and set `LLM_PROVIDER=gemini` with a `GEMINI_API_KEY`.
+4. Optional: `OPENAI_API_KEY` for the voice aide and `CONGRESS_API_KEY` for more Congress.gov calls.
+5. Run `./run.sh`. It installs the Python and Node dependencies, builds the UI and serves it at
+   http://127.0.0.1:8490.
+
+All the live data feeds are public and need no keys.
+
 ## Stack
 
 - **Backend** — Python 3.12, FastAPI, asyncio fan-out with bounded parallelism, httpx, Pydantic v2, SSE streaming.
@@ -107,3 +119,48 @@ frontend/src/
   views/             SituationRoom · Office · Council · PostCheck · DailyBrief · Advisors
   components/        CabinetRoom · Documents (one layout per document kind) · USMap · WorldWatch · AdvisorChat
 ```
+
+## Team
+
+COSC 490 Senior Project, Fall 2026, Morgan State University · Instructor: Dr. Shuangbao (Paul) Wang · Group **g8-p2**
+(Project 2): Ifechukwudeni (Teddy) Oweh, Anaya Efferson, Grace Joseph, Malachi Leslie.
+
+Presentation slides: [`Resolute-presentation.pdf`](Resolute-presentation.pdf) · System diagram: [`system-diagram.png`](system-diagram.png)
+
+## References
+
+[1] Anthropic. 2026. Claude Code. Retrieved from https://docs.anthropic.com/en/docs/claude-code
+
+[2] National Weather Service. 2026. API Web Service. National Oceanic and Atmospheric Administration. Retrieved from https://www.weather.gov/documentation/services-web-api
+
+[3] National Hurricane Center. 2026. Current Storms (CurrentStorms.json). NOAA. Retrieved from https://www.nhc.noaa.gov/
+
+[4] National Interagency Fire Center. 2026. WFIGS Current Interagency Fire Perimeters and Incidents. Retrieved from https://data-nifc.opendata.arcgis.com/
+
+[5] Federal Emergency Management Agency. 2026. OpenFEMA Disaster Declarations Summaries. Retrieved from https://www.fema.gov/about/openfema/api
+
+[6] U.S. Geological Survey. 2026. Earthquake Hazards Program GeoJSON Feeds. Retrieved from https://earthquake.usgs.gov/earthquakes/feed/
+
+[7] U.S. Department of the Treasury, Bureau of the Fiscal Service. 2026. Debt to the Penny; Monthly Treasury Statement. Fiscal Data. Retrieved from https://fiscaldata.treasury.gov/
+
+[8] U.S. Department of the Treasury. 2026. Daily Treasury Par Yield Curve Rates. Retrieved from https://home.treasury.gov/
+
+[9] U.S. Bureau of Labor Statistics. 2026. Public Data API (unemployment, CPI). Retrieved from https://www.bls.gov/developers/
+
+[10] Cybersecurity and Infrastructure Security Agency. 2026. Known Exploited Vulnerabilities Catalog. Retrieved from https://www.cisa.gov/known-exploited-vulnerabilities-catalog
+
+[11] NOAA Space Weather Prediction Center. 2026. Planetary K-index. Retrieved from https://www.swpc.noaa.gov/
+
+[12] Office of the Federal Register. 2026. Federal Register API (executive orders). Retrieved from https://www.federalregister.gov/developers/documentation/api/v1
+
+[13] Library of Congress. 2026. Congress.gov API. Retrieved from https://api.congress.gov/
+
+[14] Sebastián Ramírez. 2018. FastAPI. Retrieved from https://fastapi.tiangolo.com/
+
+[15] Meta Platforms. 2024. React 19. Retrieved from https://react.dev/
+
+[16] Mike Bostock. 2011. D3: Data-Driven Documents (d3-geo). Retrieved from https://d3js.org/
+
+[17] Guohao Li, Hasan Abed Al Kader Hammoud, Hani Itani, Dmitrii Khizbullin, and Bernard Ghanem. 2023. CAMEL: Communicative Agents for "Mind" Exploration of Large Language Model Society. In Advances in Neural Information Processing Systems 36 (NeurIPS 2023).
+
+[18] Yilun Du, Shuang Li, Antonio Torralba, Joshua B. Tenenbaum, and Igor Mordatch. 2024. Improving Factuality and Reasoning in Language Models through Multiagent Debate. In Proceedings of the 41st International Conference on Machine Learning (ICML 2024).

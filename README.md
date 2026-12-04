@@ -1,6 +1,8 @@
 # Resolute
 
 **An AI advisory council for the President of the United States.**
+
+▶ **Demo film:** [`Resolute-demo.mp4`](Resolute-demo.mp4) (77 s)
 COSC 490 Senior Project · Project 2 — *AI agents advising the US President (≥10 top-level agents)* · Morgan State University
 
 Thirteen principals — each a real cabinet-level portfolio, played by a fictional official — run their own offices

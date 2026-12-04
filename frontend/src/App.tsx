@@ -1,9 +1,11 @@
 import { Building2, ChartNoAxesCombined, FileText, Gavel, Globe2, LayoutGrid, Map, MessagesSquare, Phone, RefreshCw, ScrollText, Send, Swords, Users } from 'lucide-react'
 import { useCallback, useEffect, useState } from 'react'
 import { Boundary } from './components/Boundary'
+import { DemoBadge, DemoNotice } from './components/DemoBadge'
 import { Avatar, cx } from './components/ui'
 import { getJSON, timeAgo, type Advisor, type Health, type Situation } from './lib/api'
 import { publish } from './lib/commands'
+import { DEMO } from './lib/demo'
 import { VoiceAgent } from './voice/VoiceAgent'
 import { Advisors } from './views/Advisors'
 import { CityLab } from './views/CityLab'
@@ -182,7 +184,7 @@ export default function App() {
             </button>
           ))}
         </div>
-
+        {DEMO && <DemoBadge className="mx-1 mt-3 max-w-full" />}
       </aside>
 
       {/* Main panel */}
@@ -277,7 +279,14 @@ export default function App() {
           </div>
         </div>
       </main>
-      <VoiceAgent />
+      {DEMO ? (
+        <>
+          <DemoNotice />
+          <DemoBadge className="fixed bottom-3 left-1/2 z-50 max-w-[92vw] -translate-x-1/2 shadow-sm md:hidden" />
+        </>
+      ) : (
+        <VoiceAgent />
+      )}
     </div>
   )
 }

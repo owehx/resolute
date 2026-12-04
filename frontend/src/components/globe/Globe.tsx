@@ -9,6 +9,7 @@ import { Html, Line, OrbitControls, Stars } from '@react-three/drei'
 import { Canvas, useFrame, useThree, type ThreeEvent } from '@react-three/fiber'
 import { geoEquirectangular, geoGraticule10, geoPath } from 'd3-geo'
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { DEMO } from '../../lib/demo'
 import * as THREE from 'three'
 import type { Topology } from 'topojson-specification'
 import { feature, mesh } from 'topojson-client'
@@ -223,7 +224,7 @@ function loadImagery(): Promise<Imagery> {
   if (imageryPromise) return imageryPromise
   const loader = new THREE.TextureLoader()
   const one = (name: string) =>
-    loader.loadAsync(`/api/space/texture/${name}`).then((t) => {
+    loader.loadAsync(DEMO ? `/demo/texture/${name}.jpg` : `/api/space/texture/${name}`).then((t) => {
       t.colorSpace = THREE.NoColorSpace
       t.anisotropy = 8
       t.generateMipmaps = true

@@ -1,0 +1,135 @@
+[
+ {
+  "file": "brief.json",
+  "path": "/api/brief",
+  "body": {
+   "fresh": false
+  }
+ },
+ {
+  "file": "council.json",
+  "path": "/api/council",
+  "body": {
+   "question": "Should we tighten export controls on advanced AI chips to China?",
+   "debate": true,
+   "advisors": null,
+   "parent_id": null
+  }
+ },
+ {
+  "file": "office_comms_post.json",
+  "path": "/api/offices/comms/run",
+  "body": {
+   "tool": "post",
+   "input": "Today's jobs report"
+  }
+ },
+ {
+  "file": "office_defense_posture.json",
+  "path": "/api/offices/defense/run",
+  "body": {
+   "tool": "posture",
+   "input": "Protect shipping in the Red Sea"
+  }
+ },
+ {
+  "file": "office_dhs_plan.json",
+  "path": "/api/offices/dhs/run",
+  "body": {
+   "tool": "plan",
+   "input": "Category 4 hurricane, landfall near Tampa in 72 hours"
+  }
+ },
+ {
+  "file": "office_nsa_ladder.json",
+  "path": "/api/offices/nsa/run",
+  "body": {
+   "tool": "ladder",
+   "input": "Iranian proxies strike a U.S. base in Syria"
+  }
+ },
+ {
+  "file": "office_state_read.json",
+  "path": "/api/offices/state/run",
+  "body": {
+   "tool": "read",
+   "input": "Allies' reaction to new chip export controls"
+  }
+ },
+ {
+  "file": "office_treasury_markets.json",
+  "path": "/api/offices/treasury/run",
+  "body": {
+   "tool": "markets",
+   "input": "Announce 25% tariffs on EU autos"
+  }
+ },
+ {
+  "file": "postcheck.json",
+  "path": "/api/post-check",
+  "body": {
+   "draft": "Today we are tightening export controls on advanced AI chips to China. American innovation will never be turned against American security. Our allies are with us. More to come."
+  }
+ },
+ {
+  "file": "postcheck_ex0.json",
+  "path": "/api/post-check",
+  "body": {
+   "draft": "Big news: starting Monday, 25% tariffs on every car made in Europe. They have ripped us off for decades. No more!"
+  }
+ },
+ {
+  "file": "postcheck_ex1.json",
+  "path": "/api/post-check",
+  "body": {
+   "draft": "The Fed should cut rates by a full point TODAY. Jerome is costing American families a fortune!"
+  }
+ },
+ {
+  "file": "postcheck_ex2.json",
+  "path": "/api/post-check",
+  "body": {
+   "draft": "Our great Navy is moving two carrier groups toward the Taiwan Strait this week. China should take note."
+  }
+ },
+ {
+  "file": "wargame_start.json",
+  "path": "/api/wargame/start",
+  "body": {
+   "scenario": "taiwan",
+   "custom": "",
+   "turns": 4
+  }
+ },
+ {
+  "file": "wargame_turn.json",
+  "path": "/api/wargame/turn",
+  "body": {
+   "title": "Taiwan Strait Quarantine",
+   "history": [
+    {
+     "title": "Taiwan Strait Quarantine",
+     "clock": "Day 1 \u00b7 05:40 ET",
+     "headline": "China Coast Guard boards ships bound for Kaohsiung; U.S. vessels inside zone",
+     "situation": "Overnight, China Coast Guard cutters declared a 'customs quarantine' around Taiwan and began boarding Kaohsiung-bound cargo ships for 'inspection,' with PLA Navy destroyers holding station over the horizon. Two U.S.-flagged ships are inside the declared zone: the container ship Maersk-chartered MV Liberty Horizon, 40 nm southwest of Kaohsiung, and the product tanker Overseas Valor, carrying jet fuel. No shots have been fired, but Beijing has called the operation a domestic law-enforcement matter and warned that 'external interference' will be met with 'resolute measures.'",
+     "consequence": "",
+     "indicators": {
+      "approval": 42,
+      "markets": -2.8,
+      "tension": 58,
+      "casualties": 0,
+      "cost_bn": 0.2,
+      "allies": 61
+     },
+     "location": {
+      "name": "Approaches to Kaohsiung, Taiwan Strait",
+      "lat": 22.45,
+      "lon": 120.1
+     }
+    }
+   ],
+   "choice": "Divert ships, rally coalition first: Hold the U.S. ships outside the zone while you convene Japan, Australia, the Philippines and the G7 on a joint demand that Beijing lift the quarantine, backed by threatened sanctions.",
+   "turns": 4
+  }
+ }
+]

@@ -2,6 +2,8 @@
 
 **An AI advisory council for the President of the United States.**
 
+🌐 **Live demo:** https://resolute-cosc490.vercel.app (recorded replay; run it locally for live AI)
+
 ▶ **Demo film:** [`Resolute-demo.mp4`](Resolute-demo.mp4) (77 s)
 COSC 490 Senior Project · Project 2 — *AI agents advising the US President (≥10 top-level agents)* · Morgan State University
 

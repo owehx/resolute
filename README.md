@@ -125,7 +125,7 @@ frontend/src/
 COSC 490 Senior Project, Fall 2026, Morgan State University · Instructor: Dr. Shuangbao (Paul) Wang · Group **g8-p2**
 (Project 2): Ifechukwudeni (Teddy) Oweh, Anaya Efferson, Grace Joseph, Malachi Leslie.
 
-Presentation slides: [`Resolute-presentation.pdf`](Resolute-presentation.pdf) · System diagram: [`system-diagram.png`](system-diagram.png)
+Poster: [`Resolute-poster.pdf`](Resolute-poster.pdf) · Presentation slides: [`Resolute-presentation.pdf`](Resolute-presentation.pdf) · System diagram: [`system-diagram.png`](system-diagram.png)
 
 ## References
 
